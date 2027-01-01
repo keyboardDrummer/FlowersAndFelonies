@@ -75,12 +75,14 @@ import { decorSpec } from './decorations';
 import { settle } from './layout';
 import { bestShop, Keeper } from './keepers';
 import { DroveOrder, Drovers } from './drover';
+import { Hunters, HuntMove } from './hunter';
 import { Forager } from './forager';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
 import { HovelLead } from './hovels';
 import { StableLead } from './stables';
 import { Mason, MasonLead } from './mason';
+import { BIKE_TOP } from './bike';
 import { Carter } from './carter';
 import { Trader } from './trader';
 import {
@@ -631,7 +633,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'drive' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'cart' | 'bandit' | 'wall';
+type Mode = 'bull' | 'herd' | 'drive' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'cart' | 'bandit' | 'wall';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -852,6 +854,8 @@ export class BotBrain {
   team: HerdTeam | null = null;
   /** What it does to drive cattle (set by the drovers of the director). */
   driving: DroveOrder | null = null;
+  /** What it does to hunt a bull, with someone on a bike (set by the hunters of the director). */
+  hunting: ((input: PlayerInput) => HuntMove) | null = null;
   teamRestUntil = 0;
   /** It is off to buy a bow, to hunt deer with. */
   buysForHunt = false;
@@ -991,7 +995,7 @@ export class BotBrain {
       this.ritualWanted = null;
     }
     this.mode = this.chooseMode();
-    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'defend' || this.mode === 'bandit';
+    const fights = this.mode === 'bull' || this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'defend' || this.mode === 'bandit';
     if (!fights && this.takeCover(input)) {
       this.mode = 'hide';
       // On foot it is faster, and harder to see.
@@ -1073,6 +1077,9 @@ export class BotBrain {
         break;
       case 'gang':
         this.huntSurvivors(input);
+        break;
+      case 'bull':
+        this.chaseBull(input);
         break;
       case 'drive':
         if (dist(p.pos, this.driving!.to) > 0.6) this.moveTo(input, this.driving!.to, this.driving!.sprint);
@@ -1542,7 +1549,7 @@ export class BotBrain {
   private freeForErrand(): boolean {
     const g = this.goal;
     const playsBall = !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
-    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.driving && !this.gang && !playsBall && (g?.kind !== 'totem' || !!this.keeper.building);
+    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.driving && !this.hunting && !this.gang && !playsBall && (g?.kind !== 'totem' || !!this.keeper.building);
   }
 
   private chooseMode(): Mode {
@@ -1567,6 +1574,8 @@ export class BotBrain {
     if (p.crate !== null) return 'carry';
     // At the reins of a wagon: it gets off first.
     if (this.carter.riding) return 'cart';
+    // Out on a bike to hunt a bull; or still on one after that, and then it gets off.
+    if (this.hunting || this.sim.bike(p.ride?.vehicle ?? -1)) return 'bull';
     // Driving cattle: its guild called, or it left what it was doing for it.
     if (this.driving) return 'drive';
     // Halfway a hole of golf: it plays on until its ball is in.
@@ -3611,10 +3620,10 @@ export class BotBrain {
       return;
     }
     if (this.clue && now - this.clue.t > CLUE_SECONDS) this.clue = null;
-    // Someone picking something, not a mushroom: that is where the flowers are.
+    // Someone picking something, not a mushroom or meat: that is where the flowers are.
     let nearest = PICKER_SEEN;
     for (const q of sim.players) {
-      if (q === p || q.ghost || q.pickTarget === null || sim.picksMushroom(q)) continue;
+      if (q === p || q.ghost || q.pickTarget === null || sim.picksMushroom(q) || sim.cutsMeat(q)) continue;
       const d = dist(p.pos, q.pos);
       if (d > nearest || !this.atHome(q.pos) || !sim.inView(p, q.pos) || !sim.canSeePlayer(p, q)) continue;
       nearest = d;
@@ -3897,16 +3906,41 @@ export class BotBrain {
     if (d <= PICK_RANGE - 0.1) input.interact = true;
   }
 
+  /** Hunting a bull: on foot to a bike, a bow or some meat, or riding along with the bull. */
+  private chaseBull(input: PlayerInput) {
+    const p = this.player;
+    if (!this.hunting) {
+      if (p.ride?.phase === 'riding') input.mount = true;
+      return;
+    }
+    const move = this.hunting(input);
+    if (!move) return;
+    const brake = () => (input.move = scale(fromHeading(p.facing), 0.06));
+    if ('to' in move) {
+      this.moveTo(input, move.to, !p.ride && dist(p.pos, move.to) > 5 && p.stamina > 0.5);
+      if (move.stop) input.move = scale(input.move, Math.max(0.1, Math.min(1, dist(p.pos, move.to) / 9)));
+      return;
+    }
+    const speed = len(move.vel);
+    if (speed < 0.5) brake();
+    // Something in the way: it follows where the bull went.
+    else if (!this.nav.clearLine(p.pos, onMap(add(p.pos, scale(move.vel, 0.8))), this.sim.shutFor(p))) this.moveTo(input, move.trail, false);
+    else {
+      this.steer(input, add(p.pos, move.vel), false);
+      input.move = scale(input.move, Math.min(1, speed / BIKE_TOP));
+    }
+  }
+
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.driving && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.keeper.building;
+    return botType(this.personality) === 'socialite' && !this.driving && !this.hunting && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.keeper.building;
   }
 
   /** Whether it can help drive cattle now: as for deer, but anyone may, and it leaves deer and pigeons for it. When its guild `called` it leaves any game. */
   freeToDrive(called = false): boolean {
     const p = this.player;
-    return !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !p.steal && (called || !this.golfing) && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.carter.busy && !this.keeper.building && !this.wantsWeapon();
+    return !this.only && !this.hunting && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !p.steal && (called || !this.golfing) && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.carter.busy && !this.keeper.building && !this.wantsWeapon();
   }
 
   /** On its way to a gathering for nobility, which waits for nobody: not the time to start on something else. */
@@ -4091,7 +4125,7 @@ export class BotBrain {
       this.pathTime = t;
     }
     const path = this.path;
-    while (path.length > 1 && (dist(p.pos, path[0]) < 1.0 || (!this.onRoad && this.nav.clearLine(p.pos, path[1], shut)))) path.shift();
+    while (path.length > 1 && (dist(p.pos, path[0]) < (p.ride ? 2 : 1) || (!this.onRoad && this.nav.clearLine(p.pos, path[1], shut)))) path.shift();
     this.steer(input, path[0], sprint);
   }
 
@@ -4156,6 +4190,7 @@ export class AIDirector {
   /** AI players that act as captain of their guild. */
   readonly captains: GuildCaptains;
   readonly drovers: Drovers;
+  readonly hunters: Hunters;
   readonly masons = new MasonLead(this);
   readonly hovels = new HovelLead(this);
   readonly stables = new StableLead(this);
@@ -4171,6 +4206,7 @@ export class AIDirector {
     this.manners = new Manners(sim);
     this.captains = new GuildCaptains(this, seed);
     this.drovers = new Drovers(this, seed);
+    this.hunters = new Hunters(this, seed);
   }
 
   /** Players at or headed for each game spot and totem (t<id>), refreshed twice a second. */
@@ -4304,6 +4340,7 @@ export class AIDirector {
       this.countShacks();
     }
     this.drovers.update();
+    this.hunters.update();
     this.teamTimer -= dt;
     if (this.teamTimer <= 0) {
       this.teamTimer = 0.25;
@@ -4317,9 +4354,9 @@ export class AIDirector {
     }
     for (const b of this.brains) {
       b.update(dt);
-      // None of them kills a cow for something else it is after.
+      // None of them kills a cow for something else it is after. (What they shoot at a bull hits nothing else.)
       const { player: p } = b;
-      if (p.input.use && this.sim.cowInTheWay(p, p.input.aim ?? p.input.face ?? p.facing)) p.input = { ...p.input, use: false };
+      if (p.input.use && !b.hunting && this.sim.cowInTheWay(p, p.input.aim ?? p.input.face ?? p.facing)) p.input = { ...p.input, use: false };
     }
   }
 

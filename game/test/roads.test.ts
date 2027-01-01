@@ -29,8 +29,9 @@ import {
   TELEPORTER_COST,
   WAYPOINT_COST,
 } from '../src/sim/shacks';
+import { SKATE_FADE, SKATE_RAMP } from '../src/sim/boots';
 import { emptyInput, Player, Sim } from '../src/sim/sim';
-import { WALK_SPEED } from '../src/sim/skills';
+import { sprintSpeed, WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 
 const world = new World(10);
@@ -121,6 +122,31 @@ describe('roads', () => {
     expect(fast[0] / slow[0]).toBeCloseTo(ROAD_SPEED, 1);
     expect(fast[0]).toBeGreaterThan(WALK_SPEED);
     expect(fast[1]).toBeCloseTo(slow[1], 3);
+  });
+
+  it('are what skates are for: fast on one, also turning, and slow again off it', () => {
+    const { sim, a, from, to, build } = setup(40);
+    const first = build('waypoint', from)!;
+    build('waypoint', to, { links: [first.id] });
+    a.boots = 'skates';
+    a.bootsUntil = 1e9;
+    a.pos = add(from, v(4, 0));
+    a.vel = v(0, 0);
+    const speed = () => Math.hypot(a.vel.x, a.vel.z);
+    run(sim, a, SKATE_RAMP + 1, { move: v(1, 0), face: Math.PI / 2 });
+    expect(sim.roads.on(a.pos)).toBe(true);
+    expect(a.glide).toBe(1);
+    expect(speed()).toBeGreaterThan(sprintSpeed(skills) * ROAD_SPEED);
+    expect(sim.isRushing(a)).toBe(true);
+    // Turning right around costs no speed.
+    run(sim, a, 1, { move: v(-1, 0), face: -Math.PI / 2 });
+    expect(a.glide).toBe(1);
+    expect(speed()).toBeGreaterThan(sprintSpeed(skills) * ROAD_SPEED);
+    // No road: back to slower than walking.
+    sim.shacks.splice(0);
+    run(sim, a, SKATE_FADE + 0.5, { move: v(1, 0), face: Math.PI / 2 });
+    expect(a.glide).toBe(0);
+    expect(speed()).toBeLessThan(WALK_SPEED);
   });
 
   it('go when a player brings a waypoint down, but lightning does them no harm', () => {

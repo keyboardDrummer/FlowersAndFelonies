@@ -249,7 +249,7 @@ export interface Player {
   boots: Boot;
   /** When the bought boots wear out (sim time); 0 in plain shoes. */
   bootsUntil: number;
-  /** On skates: the speed picked up by going straight, 0 (slower than walking) to 1 (top speed), and the way they last went. */
+  /** The speed picked up, on a road on skates or by going straight in seven-league boots: 0 (slower than walking) to 1 (top speed). And the way they last went. */
   glide: number;
   glideDir: number;
   /** On a bike or a zeppelin, or getting on or off one. */
@@ -318,6 +318,10 @@ export type EventType =
   | 'pick'
   | 'mushroom'
   | 'mushroomBurst'
+  | 'meat'
+  | 'bullDown'
+  | 'bullGone'
+  | 'bullHit'
   | 'cattle'
   | 'karma'
   | 'deer'

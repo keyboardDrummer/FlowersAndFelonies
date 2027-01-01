@@ -133,6 +133,8 @@ Each is a game of its own, and the full world (`mixed`) has all nine in three ro
 | Fire Jungle | 3 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 3 big | 0 | no |
 | Ashlands | 2 / 2 / 3 / 2 | 1 / 5 / 4 | 3 / 3 / 1 | 1 light, 1 big | 0.5 | yes |
 
+Cattle drives and bull chases are only in the Meadows.
+
 What goes by danger alone:
 
 | | Safe | Mixed | Dangerous |
@@ -277,6 +279,23 @@ As long as a stable stands in the Meadows, every few minutes a herd of 60 cows c
 | Fences | `I`: 4 m for 5 coins, for 8 minutes. Only cows mind them. The same key takes down the piece in front of you. A cow that bolts or breaks out goes right through |
 | Bots | `src/sim/drover.ts`. See *Driving cattle* in `docs/how-the-ais-work.md` |
 | Playtest | `Cattle drive` in the Playtests menu |
+
+## Bull chases
+
+Every few minutes a bull stampedes across the Meadows, and pairs on bikes hunt it: one rides, the other shoots from the back. The numbers are in `src/sim/bull.ts`, the rules in `src/sim/rules/bulls.ts`, the looks in `src/render/bulls.ts`.
+
+| | |
+| --- | --- |
+| Coming and going | The first 150 s after the start, the next 240 s after the last was dead or gone. It winds its way from shore to shore (1200 to 1550 m) at 8.6 m/s, past the towns, over the bridges and through fences: 140 to 180 s. Nothing announces it |
+| Speed | Faster than anyone on foot (sprinting 7.8 m/s, skates 8.4), slower than a bike (10) |
+| Seeing it | Like cattle: from 45 m on the ground, from 130 m on a watchtower or a zeppelin. The horn of a watchtower blown at it says in the guild chat which bull it is, and where |
+| Sizes | Small, big and giant, as 4 : 3 : 2. Meant for 1, 2 and 5 pairs |
+| Bringing it down | 8, 20 or 60 arrows in it at the same time. Each falls out after as long as its weapon needs for 17 shots (31 s for a bow), so one archer never has more than 17 in it. Stones and blades do nothing |
+| Aiming | An arrow shot within 14 m of it and at most 2.2 m off the line (more for a bigger one) flies right at it, and harms nobody else |
+| In its way | It pushes people aside, without harm |
+| Meat | 2, 4 or 10 pieces around it, for 90 s. Hold `E` for 10 s, on foot: 300 coins (×1). Only one person can cut a piece at a time |
+| Bots | `src/sim/hunter.ts`. See *Hunting bulls* in `docs/how-the-ais-work.md` |
+| Playtest | `Bull chase` in the Playtests menu |
 
 ## Keep-up
 
@@ -610,11 +629,12 @@ Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`
 | --- | --- | --- |
 | Runner boots | free, the default | Sprint as usual, but stamina comes back only while standing still (1 s of sprint per second) |
 | Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
-| Skates | 40 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Fast skaters trample flowers and scare pigeons like sprinters |
+| Skates | 125 | For roads. No sprinting: on a road they get up to twice walking speed in 1.5 s, on top of the 25% a road gives, and bends cost nothing. Off the road 75% of walking speed. Fast skaters trample flowers and scare pigeons like sprinters |
+| Seven-league boots | 125 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Going fast tramples flowers and scares pigeons, as on skates |
 | Quiet boots | 40 | Sneaking goes at full walking speed, for 0.5 s of stamina per second. Stamina comes back at 0.3 s per second, moving or not, but never while sneaking |
 
 Everyone can see what you wear (`src/render/boots.ts`): brown lace-ups, orange boots with little wings, roller skates, ridden with
-long gliding strokes, or dark boots on a lavender fleece sole. Shoes bought at a shop go over the boots, but the wings, wheels and fleece still show. Sprint boots also show how tired
+long gliding strokes, wine-red boots with wide golden-rimmed tops that go in great leaps, or dark boots on a lavender fleece sole. Shoes bought at a shop go over the boots, but the wings, wheels, wide tops and fleece still show. Sprint boots also show how tired
 you are: the emptier the bar, the redder the cheeks and the more sweat, and you bend over panting until it is full.
 
 Bots play in runner boots.

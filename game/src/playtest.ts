@@ -1,3 +1,4 @@
+import { BULL_SIZES, BULLS } from './sim/bull';
 import { MONUMENT_MAX, monumentCost } from './sim/monuments';
 /**
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
@@ -87,6 +88,12 @@ export const PLAYTESTS: Playtest[] = [
     id: 'cattle',
     label: 'Cattle drive',
     help: 'You are the lookout on the watchtower of your guild\'s town, and the fourteen AI players about are in your guild. A herd of cattle comes past: look for its dust, take up the binoculars (E) and blow the horn at it (F or click). That calls the guild together. Climb down (X) and drive the herd to the stable outside the town with them: walk behind the cows, do not run. I puts up a piece of fence, which only cows mind. Every cow that comes home pays, shared by all who drove them. Then another herd comes.',
+    zone: 'start',
+  },
+  {
+    id: 'bulls',
+    label: 'Bull chase',
+    help: 'You are on a bike, with an AI player with a bow on the back, and four more pairs are ready. Bulls come past, one after the other: a small one, then a big one, then a giant. Ride beside the bull, a few meters off, and your archer shoots. Or get off (X) and take the back seat: you have a bow too, and then they ride. When enough arrows are in it at once it falls: get off and hold E at a piece of meat.',
     zone: 'start',
   },
   {
@@ -231,6 +238,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return herdingTest(sim, opts);
     case 'cattle':
       return cattleTest(sim, opts);
+    case 'bulls':
+      return bullTest(sim, opts);
     case 'crowded':
       return crowdedTest(sim, opts);
     case 'zeppelin':
@@ -425,6 +434,70 @@ function cattleTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       else if (sim.time >= next) {
         sim.startDrove(0, first);
         first = past();
+      }
+      ai.update(dt);
+    },
+  };
+}
+
+// ---- bulls ------------------------------------------------------------------------
+
+/** The next bull in the playtest comes this long after the last is gone, and the first after this (seconds). */
+const BULL_AGAIN = 12;
+const BULL_SOON = 5;
+
+/** You on a bike with an archer on the back, four pairs of bots, and bulls that come past: each time a bigger one. */
+function bullTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
+  // (Nothing else to play here.)
+  for (const list of [sim.ranges, sim.pigeons, sim.fields, sim.golfCourses, sim.crowns]) list.length = 0;
+  const at = w.findLand(rng, w.middleOf(0), 0, 50);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 200;
+  const bots = botProfiles(BULLS.giant.pairs * 2 - 1).map((b) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 4, 18) });
+    ai.add(p, { ...b.personality, aggression: b.personality.aggression * 0.3, teamwork: 0.5 + b.personality.teamwork * 0.5 });
+    return p;
+  });
+  const arm = (p: Player) => {
+    p.item = p.carried = 'bow';
+    p.carriedUntil = sim.time + 300;
+  };
+  const pairs = [[me, bots[0]], ...Array.from({ length: BULLS.giant.pairs - 1 }, (_, i) => [bots[2 * i + 1], bots[2 * i + 2]])];
+  /** Puts a pair on a new bike, if they have none. */
+  const mount = ([driver, archer]: Player[]) => {
+    for (const p of [driver, archer]) arm(p);
+    const bike = sim.addBike(driver.pos, driver.facing, driver.id);
+    archer.pos = { ...driver.pos };
+    driver.ride = { vehicle: bike.id, seat: 'driver', phase: 'riding', start: 0, end: 0 };
+    archer.ride = { vehicle: bike.id, seat: 'passenger', phase: 'riding', start: 0, end: 0 };
+    ai.hunters.pairUp(0, driver, archer, bike, true);
+  };
+  pairs.forEach(mount);
+  /** It starts out of sight, and passes close by. */
+  const past = (): Vec2[] => {
+    const way = fromHeading(rng.range(0, Math.PI * 2));
+    const side = { x: way.z, z: -way.x };
+    const round = [[-75, 15], [-15, 12], [70, 30], [90, 110], [0, 150], [-100, 110], [-110, 0], [-20, -30], [100, -60]];
+    return round.map(([on, off]) => w.findLand(rng, onMap(add(add(me.pos, scale(way, on)), scale(side, off))), 0, 12));
+  };
+  let next = sim.time + BULL_SOON;
+  let n = 0;
+  let first: Vec2[] | null = past();
+  return {
+    me,
+    look: heading(sub(first[0], me.pos)),
+    step: (dt) => {
+      sim.bullAt.clear();
+      for (const p of [me, ...bots]) if (p.carried === null || p.carriedUntil - sim.time < 60) arm(p);
+      // (A bike lasts ten minutes.)
+      for (const b of sim.bikes) b.until = Math.max(b.until, sim.time + 300);
+      if (sim.bulls.length) next = sim.time + BULL_AGAIN;
+      else if (sim.time >= next) {
+        sim.startBull(0, BULL_SIZES[Math.min(n++, BULL_SIZES.length - 1)], first ?? past());
+        first = null;
       }
       ai.update(dt);
     },

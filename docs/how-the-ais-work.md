@@ -263,6 +263,18 @@ A drive is something a guild does together (`src/sim/drover.ts`).
 
 In zones without war, a bot in no guild joins the guild that owns the town where it first does something at a shop.
 
+## Hunting bulls
+
+AI players hunt bulls in pairs (`src/sim/hunter.ts`): one rides a bike, the other shoots from the back.
+
+- **They get ready.** 75 s before a bull is due, up to five pairs form out of bots that are free and feel like it (70 to 80% of the team players, 10 to 20% of the soloists). One fetches a bike: one that a bot left standing, or from a vehicle shop. The other has a bow or buys one. Who cannot pay or has no shop near stays out.
+- **They look for it.** They ride about until one of them sees the bull; then all know. They do not go up a watchtower themselves.
+- **They come when called**: when a person blows the horn at the bull, or writes *bull* in the guild chat. If nobody does, the first bot that sees it says so to its guild after 3 s. Then free bots of that guild, and those within 90 m of it, still form pairs.
+- **As many as it takes.** Once they see how big it is, pairs of bots beyond one more than it needs go and do something else.
+- **Beside it.** Each pair has a place of its own around the bull, 5 to 7 m off. Where a tree or a house is in the way they follow where the bull went.
+- **They share.** Each takes one piece of meat, a different one, and leaves the rest alone for 25 s.
+- **With people.** Someone alone on a bike gets a bot with a bow on the back if one is within 35 m, and someone with a bow on the back of a bike gets a rider, from 75 s before a bull is due until it is gone.
+
 ## Devils, angels and ghosts
 
 A devil's quest pays for killing players and bringing down buildings, an angel's quest for killing or disarming devils. Neither gives a weapon: everyone brings their own. Whoever is killed becomes a ghost until they reach a revival totem. A slingshot only stuns, for 0.7 s.

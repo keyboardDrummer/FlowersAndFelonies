@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bootDisplay } from '../render/boots';
+import type { Boot } from '../sim/boots';
 import {
   BuildingModel,
   DARK,
@@ -39,7 +40,7 @@ function cobbler(s: Site): THREE.Object3D {
   for (let i = 0; i < 5; i++) {
     s.rafter((i / 5) * Math.PI * 2, 0.56, 2.1, 1.45, 0.8);
   }
-  const pair = (id: 'runner' | 'sprint' | 'skates', x: number, y: number, z: number, ry: number) => {
+  const pair = (id: Boot, x: number, y: number, z: number, ry: number) => {
     const b = bootDisplay(id);
     s.add(b, x, y + 0.42, z, 0, ry, 0);
   };

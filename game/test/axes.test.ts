@@ -29,8 +29,8 @@ describe('the nine zones', () => {
 
   it('cooperative zones have only games to play together or alone, and competitive ones none to play together', () => {
     for (const z of ZONES) {
-      const { ballFields = 0, herds = 0, droves = 0, golf = 0, mushrooms = 0, crowns = 0 } = z.games;
-      const [together, against] = [ballFields + herds + droves, golf + mushrooms + crowns + (z.totems.devil ?? 0) + (z.totems.survival ?? 0)];
+      const { ballFields = 0, herds = 0, droves = 0, bulls = 0, golf = 0, mushrooms = 0, crowns = 0 } = z.games;
+      const [together, against] = [ballFields + herds + droves + bulls, golf + mushrooms + crowns + (z.totems.devil ?? 0) + (z.totems.survival ?? 0)];
       if (z.play === 'cooperative') expect([together > 0, against, z.botsFight]).toEqual([true, 0, false]);
       if (z.play === 'competitive') expect([together, against > 0]).toEqual([0, true]);
       if (z.play === 'mixed') expect([together > 0, against > 0]).toEqual([true, true]);

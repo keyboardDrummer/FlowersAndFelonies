@@ -133,6 +133,20 @@ describe('the full world', () => {
     expect(sim.storms.map((s) => sim.world.stripAt(s.to))).toEqual(storms);
   }, 120000);
 
+  it('has cattle and bulls cross only the Meadows, from side to side', () => {
+    const sim = new Sim(mixed(), 8);
+    expect([[...sim.droveAt.keys()], [...sim.bullAt.keys()]]).toEqual([[MEADOWS], [MEADOWS]]);
+    const bull = sim.startBull(MEADOWS);
+    for (const stops of [bull.stops, sim.startDrove(MEADOWS)!.stops]) {
+      expect(stops.map((p) => sim.world.stripAt(p))).toEqual(stops.map(() => MEADOWS));
+      expect(Math.abs(stops[0].z - stops[stops.length - 1].z)).toBeGreaterThan(400);
+    }
+    // One that strays over a border brings no bulls there.
+    bull.pos = { ...sim.world.middleOf(GOLDWOOD) };
+    sim.killBull(sim.addPlayer({ name: 'P', color: 0, skills: { sight: 4, sixthSense: 4, running: 4 } }), bull);
+    expect([...sim.bullAt.keys()]).toEqual([MEADOWS]);
+  });
+
   it('lets kites pull a storm into another zone, and the wind takes it back', () => {
     const sim = new Sim(mixed(), 8);
     sim.storms.length = 0;

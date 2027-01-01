@@ -5,6 +5,7 @@
 import { PRICE_MAX, PRICE_STEP, VILLAGE_SHOPS } from './sim/shops';
 import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
+import { ROAD_SPEED } from './buildings/waypoint';
 import { DECOR_COLORS, DECOR_MAX, DECORATIONS } from './sim/decorations';
 import { COMPOSITIONS } from './sim/decorator';
 import {
@@ -34,6 +35,9 @@ import {
   BOOT_LIFE,
   BOOT_WORN_SECONDS,
   bootSpec,
+  LEAGUE_RAMP,
+  LEAGUE_START,
+  LEAGUE_TOP,
   PLAIN_REGEN,
   PLAIN_STAMINA,
   QUIET_COST,
@@ -241,6 +245,17 @@ import {
   POINT_BLANK_CALM,
 } from './sim/herding';
 import {
+  BULL_AIM,
+  BULL_EVERY,
+  BULL_SIZES,
+  BULLS,
+  COINS_PER_MEAT,
+  MEAT_LIES,
+  MEAT_SECONDS,
+  STUCK_SHOTS,
+  stuckFor,
+} from './sim/bull';
+import {
   COINS_PER_COW,
   COW_CROWDS,
   COW_MINDS,
@@ -384,7 +399,7 @@ function sneakTimeline(): string {
 /** The types of games, and the ones there are of each. */
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
-  ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives'],
+  ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives, bull chases'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and nobility quests, duels'],
@@ -435,7 +450,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('flower')}Flowers: only the ones you can see right now, in their own colours. Their blooms are not on the map</li>
         <li>${iconTag('mushroom')}Mushroom: only while you are close to it. Remember where it grows</li>
         <li>${iconTag('deer')}Deer: only while you can see them</li>
-        <li>${iconTag('cow')}Cattle: only those within ${COW_SIGHT} m, or in your binoculars</li>
+        <li>${iconTag('cow')}Cattle: only those within ${COW_SIGHT} m, or in your binoculars. ${iconTag('bull')}A bull likewise, and ${iconTag('meat')}its meat</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
@@ -590,9 +605,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <b>slowed</b> to ${pct(WINDED_SPEED)} of walking speed (the bar turns orange). The slowness pays the sprint back exactly: a sprint gets you
         somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.
         They are the only boots that grip on the wet ground under the storm, where you dart out of a lightning circle and pick up its glass.</li>
-        <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting, and you start at ${pct(SKATE_START)} of walking speed. Keep going in a straight line and you pick up speed, up to
-        ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.
-        Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>
+        <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): the shoes for <b>roads</b>. On one you get up to ${r1(WALK_SPEED * SKATE_TOP * ROAD_SPEED)} m/s in ${r1(SKATE_RAMP)} s, for as long as you like, and bends cost you nothing.
+        Off the road the wheels sink in, and you go at ${pct(SKATE_START)} of walking speed. No sprinting, on or off it.</li>
+        <li><b>Seven-league boots</b> (◉ ${bootSpec('league')!.price}): no sprinting, and you start at ${pct(LEAGUE_START)} of walking speed. Keep going in a straight line and your strides grow, up to
+        ${r1(WALK_SPEED * LEAGUE_TOP)} m/s after ${r1(LEAGUE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.</li>
+        <li>On <b>skates</b> and in <b>seven-league boots</b> stamina comes back as with runner boots. Going fast in them tramples flowers and scares pigeons, just like sprinting.</li>
         <li><b>Quiet boots</b> (◉ ${bootSpec('quiet')!.price}): you sneak at full walking speed, at ${r1(QUIET_COST)} s of stamina per second (${r1(staminaMax(at(4)) / QUIET_COST)} s on a full bar at Running 4).
         When it runs out you sneak at the usual pace. It comes back at ${r1(QUIET_REGEN)} s per second, moving or not, but <b>never while you sneak</b>.</li>
       </ul>
@@ -669,6 +686,21 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Do not kill them.</b> Arrows and blades kill cows, and that costs you <b>karma</b>: ${KARMA_PER_COW} coins a cow, or all you have. Nobody gets those, and the cows around it bolt.</li>
         <li>Cows that nobody has pushed for a few seconds go on where they were going.</li>
         <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the stable by their town, or the nearest one. They press on too close, and lose many cows: half a herd is a good day for them. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
+      </ul>
+      <h4 data-at="bulls">${iconTag('bull')}Bull chase</h4>
+      <p>About ${BULL_EVERY / 60} minutes after the last one, another <b>bull</b> stampedes across the Meadows. It runs faster than anyone on foot, but not than a <b>bike</b>. So hunt it in <b>pairs</b>:
+      one rides, the other sits on the back with a <b>bow</b>. It pays better than any other cooperative game: ${COINS_PER_MEAT} coins (×1) for every piece of its meat.</p>
+      <table class="ranks-table">
+        <tr><th></th><th>Pairs it takes</th><th>Arrows in it at once</th><th>Pieces of meat</th></tr>
+        ${BULL_SIZES.map((s) => `<tr><td>${BULLS[s].name[0].toUpperCase()}${BULLS[s].name.slice(1)}</td><td>${BULLS[s].pairs}</td><td>${BULLS[s].arrows}</td><td>${BULLS[s].meat}</td></tr>`).join('')}
+      </table>
+      <ul>
+        <li><b>See it in time.</b> Nobody tells you that it comes, and in about two and a half minutes it is gone. From the ground you see it from ${COW_SIGHT} m, from a <b>watchtower</b> you see its dust over the trees. Blow the horn at it, and the guild chat tells your guild where it is and how big.</li>
+        <li><b>Stay beside it.</b> It winds its way around towns and over bridges, and runs right through fences. An archer on the back aims within ${BULL_AIM} m: an arrow shot roughly at the bull from there flies right at it, and harms nobody else.</li>
+        <li><b>Shoot together.</b> Arrows fall out again: one of a bow after ${Math.round(stuckFor('bow'))} s. The bull falls when enough of them are in it <b>at the same time</b>, and one archer never has more than ${STUCK_SHOTS} in it. So a small bull is for one pair, and a bigger one needs more of you. The line at the top counts them.</li>
+        <li><b>Share the meat.</b> Get off the bike (<kbd>X</kbd>) and hold <kbd>E</kbd> for ${MEAT_SECONDS} s to cut a piece. Nobody else can cut the piece you are at, and there is one for each of the riders and archers it takes. Anyone may take one, and after ${MEAT_LIES} s it is gone.</li>
+        <li><b>AI players</b> get ready in pairs a little before a bull is due, and come when you blow the horn or write about a bull in the guild chat. Ride up to them on a bike with a free seat, and one with a bow may hop on the back; sit on the back with a bow yourself, and one may ride.</li>
+        <li>The bull pushes you aside when you stand in its way, but does you no harm.</li>
       </ul>
       <h4 data-at="pigeons">${iconTag('pigeon')}Pigeon shoot</h4>
       <ol>
@@ -1177,6 +1209,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Cattle drive</th><th></th></tr>
         <tr><td>A cow brought home, shared by everyone who drove the herd</td><td class="pts">+${COINS_PER_COW}</td></tr>
         <tr><td>Kill a cow: bad karma</td><td class="pts">−${KARMA_PER_COW}</td></tr>
+        <tr><th>Bull chase</th><th></th></tr>
+        <tr><td>Cut a piece of meat of a bull</td><td class="pts">+${COINS_PER_MEAT}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>

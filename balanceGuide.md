@@ -186,7 +186,8 @@ in free plain shoes.
 | Plain shoes | free | 0.4 · B, refilling at 0.5 s/s, only while standing still |
 | Runner boots | 105 | B, refilling at 1 s/s, only while standing still |
 | Sprint boots | 115 | B, refilling at R while moving too, but slowed to 0.6 · W until full |
-| Skates | 125 | No sprint. Speed builds from 0.75 · W to 2 · W in 4 s going straight; turning loses it (0.65 per radian) |
+| Skates | 125 | No sprint. On a road 2 · W · `ROAD_SPEED` = 10.5 m/s after 1.5 s, bends and all; off it 0.75 · W |
+| Seven-league boots | 125 | No sprint. Speed builds from 0.75 · W to 2 · W in 4 s going straight; turning loses it (0.65 per radian) |
 | Quiet boots | 125 | Sneak at full W for 0.5 s/s; refills at 0.3 s/s when not sneaking |
 
 **Sprint boots' refill R.** R is set so that a sprint gets you there sooner, but never further than walking.
@@ -196,6 +197,10 @@ time:
 S · t + w · W · t / R = W · (t + t / R), so **R = W · (1 − w) / (S − W)**
 
 At Running 4 that is about 0.47 s/s. The test is `boots.test.ts`.
+
+**When skates beat walking** (proposed, not tuned). A trip of which a share r goes along a road takes r / (2 · 1.25) + (1 − r) / 0.75
+on skates, against r / 1.25 + (1 − r) on foot. So skates are quicker when **more than 45% of the trip is road**. All of it by road,
+they halve the time. Seven-league boots are as fast on a straight road, but lose their speed in every bend; a bike (12.5 m/s on a road) stays faster than both.
 
 **What one player spends on boots**, wearing them all the time: price / `BOOT_LIFE` = 105 / 5 = 21 coins a
 minute.
@@ -234,6 +239,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Keep-up catch | 4 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
 | Cow brought home | 50, shared by everyone who drove the herd in the last 60 s: at most 3000 a herd of 60 (bots bring in about 900), one herd every 6 to 12 minutes | cooperative safe |
+| Meat of a bull | 300 a piece, to whoever cuts it: 2, 4 or 10 pieces from a small, big or giant bull (proposed) | cooperative safe |
 | Cow killed | −100 for the killer (karma), or all they have; nobody gets them. More than the cow would have brought | nothing earned |
 | Telekleptomania | from everyone within 20 m of the thief with the coin magnet, every 2 s: up to 20 each, less the further away they are, nothing after 8 s in one place. Whoever takes the magnet takes all it stole | competitive risky |
 | Mushroom | 20 + 230 · ripe², where ripe goes from 0 to 1 in 120 s (78 halfway, 149 at three quarters, 250 at the end), to whoever finishes picking it first (5 s). After that it bursts: nothing | competitive safe |
@@ -1037,7 +1043,7 @@ What players do in them: bots, 60 a zone, 2 games of 5 min after 4 min of warmin
 
 (The first column is about the games themselves. In the Blooming Desert and the Fire Jungle the danger is the lightning around them.)
 
-- **Changed in the three older zones.** The Meadows are quite safe now: no storms, pickpockets, coin magnet, golf or mushrooms, and more keep-up and herding instead. Frozen Hell has no keep-up or herding, and a second golf course.
+- **Changed in the three older zones.** The Meadows are quite safe now: no storms, pickpockets, coin magnet, golf or mushrooms, and more keep-up and herding instead (measured before bull chases came). Frozen Hell has no keep-up or herding, and a second golf course.
   So S1 (which counted on lightning to clear shops), S2, G7 and the village truths of these two have to be measured again. Midland did not change.
 - **The lightning in the Fire Jungle** (five storms) kills 5 players a minute, and makes as many ghosts as the fighting in Ashlands.
 - **Frost Canyons** were too rough for a zone in the middle: duels took 14% of the time. Bots now like duels as much as in Midland (`duelWish` 0.35, was 0.7). Not measured again.
@@ -1134,6 +1140,31 @@ Measured with bots (`npm run tune:villages` with `MEASURE=600`, 2026-12-27; game
 - **The mix of activities** stays (`activity-share.mjs`, 6 games of 10 min): 0 : 6 : 94 at the start, 25 : 26 : 49 in the average zone (21 : 23 : 55 without crates) and
   50 : 19 : 31 in Frozen Hell. Carrying counts as risky where bots fight and as safe at the start; it takes 1 to 3% of the time.
 - **The mixed world** was not measured. A crate can go up to some 660 m there, for about 400 coins, or 800 in Frozen Hell. Bots go no further than 260 m.
+
+## Bull chases
+
+Proposed numbers (`game/src/sim/bull.ts`). It is meant to be the best paying cooperative game, and the one that asks the most: a pair needs a
+bike (60) and a bow (25), has to find the bull within the two and a half minutes that it takes to cross the land, keep up with it, and then
+stand still for 10 s to cut the meat.
+
+One pair that gets a small bull earns 600 for 85 spent, in about three minutes: some 85 coins a minute each, and more
+when the bike and the bow last for the next one too. A deer pays 60 to each of three or more people, a whole herd of cattle
+at best about 200 to each of 14.
+
+**How many pairs it takes** comes from the arrows, which fall out again after 17 shots' worth of time (31 s for a bow). So one archer never has
+more than 17 in it, and a bull falls at 8, 20 or 60 at once. Bots on bikes next to where it comes past, without anything else to do
+(one chase in each of 6 to 10 worlds, 2027-01-01):
+
+| | 1 pair | 2 pairs | 3 pairs | 4 pairs | 5 pairs |
+| --- | --- | --- | --- | --- | --- |
+| Small (8 arrows) | 8 of 10 | | | | |
+| Big (20) | 0 of 10 | 8 of 10 | | | |
+| Giant (60) | | | 0 of 10 | 3 of 10 | 7 of 10 |
+
+In full games (60 bots, 5 games of 15 minutes) the bots brought down 7 of 9 small and big bulls and neither of 2 giants: of the five pairs that set out, two to four were on a bike in time. So a giant is
+where people make the difference. About 7% of the bots are busy with bulls at any time, looking for them included.
+
+It does no harm to anyone for now: a bull that charges at the bikes is an idea for later.
 
 ## Wagons
 

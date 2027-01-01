@@ -47,6 +47,7 @@ import {
   ZoneLook,
 } from './zoneLooks';
 import { byPlace, pieces } from './tiles';
+import { BullViews } from './bulls';
 import { CattleViews } from './cattle';
 import { CrateViews } from './crates';
 import { KiteViews } from './kites';
@@ -636,6 +637,7 @@ export class WorldView {
   private kites!: KiteViews;
   private crates!: CrateViews;
   private cattle!: CattleViews;
+  private bulls!: BullViews;
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
@@ -730,6 +732,7 @@ export class WorldView {
     this.kites = new KiteViews(s);
     this.crates = new CrateViews(s);
     this.cattle = new CattleViews(s);
+    this.bulls = new BullViews(s);
 
     const land = this.landscape;
     const looksHere = w.mixed ? w.strips.map((z) => lookOf(z)) : [look];
@@ -2051,9 +2054,9 @@ export class WorldView {
       pv.legR.rotation.z = mix(0, -0.3, -0.14);
       if (n > 0 && !picking && !p.ghost) {
         if (p.boots === 'skates') {
-          // Skating: long, slow pushes out to the side and back, leaning further forward as the speed builds.
+          // Skating: long, slow pushes out to the side and back, leaning further forward as the speed builds. Off the road, short ones.
           const stroke = Math.sin(time * 4.2 + p.id);
-          const push = (s: number) => Math.max(0, s) * moving;
+          const push = (s: number) => Math.max(0, s) * moving * (0.4 + 0.6 * (p.glide ?? 0));
           pv.body.position.y = mix(idle * 0.5, pv.body.position.y, pv.body.position.y);
           pv.body.rotation.x += n * moving * (0.1 + 0.22 * (p.glide ?? 0));
           pv.body.rotation.z += n * moving * stroke * 0.09;
@@ -2062,6 +2065,16 @@ export class WorldView {
           pv.legL.rotation.z += n * push(stroke) * 0.5;
           pv.legR.rotation.z -= n * push(-stroke) * 0.5;
           swing = -stroke * 0.75 * moving;
+        } else if (p.boots === 'league') {
+          // Seven-league boots: the faster, the longer and slower the strides, each one a leap.
+          const far = (p.glide ?? 0) * moving;
+          const stride = Math.sin(time * 7 + p.id);
+          const leg = swing + (stride * 1.25 - swing) * far;
+          pv.body.position.y += n * far * Math.abs(stride) * 0.3;
+          pv.body.rotation.x += n * far * 0.16;
+          pv.legL.rotation.x += n * (leg - swing);
+          pv.legR.rotation.x -= n * (leg - swing);
+          swing = leg;
         } else if (sim.isWinded(p)) {
           // Out of breath after a sprint: bent over and panting.
           pv.body.rotation.x += n * (0.2 + Math.sin(time * 7 + p.id) * 0.035);
@@ -2183,6 +2196,7 @@ export class WorldView {
     });
     this.updateDeer(me, dt, time);
     this.cattle.update(sim, me, this.cameraYaw, time, dt, this.debug);
+    this.bulls.update(sim, me, time, dt, this.debug);
     this.updateBloomDebug();
     this.updateDeerDebug();
     this.updateMushroomDebug();
