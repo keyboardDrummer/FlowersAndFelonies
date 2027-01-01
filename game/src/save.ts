@@ -39,6 +39,7 @@ import {
   isWorldId,
   MIXED,
   WorldId,
+  ZoneId,
   zoneOf,
 } from './sim/zones';
 
@@ -98,6 +99,8 @@ export interface WorldSave extends WorldCard {
   land: string;
   /** How wide the map was, east-west. Left out: from when the map wrapped around, and was smaller. */
   wide?: number;
+  /** How high it was, north-south. Left out: from when a mixed world was one row of three zones. */
+  high?: number;
   /** The player who hosts it (player id). */
   host: number;
   state: SavedState;
@@ -146,7 +149,7 @@ function saveState(sim: Sim, ai: AIDirector): SavedState {
 }
 
 export function saveOf(card: WorldCard, sim: Sim, ai: AIDirector, me: Player): WorldSave {
-  return { game: GAME, format: SAVE_FORMAT, build: BUILD_ID, savedAt: Date.now(), ...card, seed: sim.world.seed, land: landOf(sim.world), wide: sim.world.sizeX, host: me.id, state: saveState(sim, ai) };
+  return { game: GAME, format: SAVE_FORMAT, build: BUILD_ID, savedAt: Date.now(), ...card, seed: sim.world.seed, land: landOf(sim.world), wide: sim.world.sizeX, high: sim.world.sizeZ, host: me.id, state: saveState(sim, ai) };
 }
 
 /** JSON has no infinite numbers, and the game does. */
@@ -268,10 +271,13 @@ function tryOut({ sim, ai }: OpenWorld) {
   if (sim.players.some((p) => !isPos(p.pos) || !Number.isFinite(p.coins))) throw new Error('someone has no place or no coins');
 }
 
+/** What there is only where the zone has it. */
+const ZONE_GAMES: ListName[] = ['crowns', 'golfBalls', 'golfCourses', 'storms'];
+
 function open(save: WorldSave, allAfresh: boolean): OpenWorld {
   // (A copy: the game goes on with the things themselves, and this save may be opened again.)
   const state = structuredClone(save.state);
-  if (save.zone === 'mixed' && save.wide === undefined) unwrapSquares(state);
+  if (save.zone === 'mixed' && save.high === undefined) moveSquares(state, save.wide === undefined);
   const world = new World(save.seed, undefined, zoneOf(save.zone));
   const sim = new Sim(world, rand(), { time: state.time });
   const newLand = landOf(world) !== save.land;
@@ -287,6 +293,8 @@ function open(save: WorldSave, allAfresh: boolean): OpenWorld {
     if (afresh.has(GROUPS[k])) continue;
     const mend = MENDS[k] ?? ((x: object) => x);
     const saved = things(state[k]);
+    // (A zone may have lost a game since: there is no lightning left in the Meadows, also not in an old world.)
+    if (ZONE_GAMES.includes(k) && !sim[k === 'golfBalls' ? 'golfCourses' : k].length) continue;
     const kept = saved.map((x) => (GROUPS[k] === 'own' && !Number.isInteger(x.id) ? undefined : mend(x, sim))).filter((x) => !!x);
     leftOut += saved.length - kept.length;
     const list = sim[k] as object[];
@@ -314,17 +322,22 @@ function open(save: WorldSave, allAfresh: boolean): OpenWorld {
   return { sim, ai, me, newLand, afresh: [...afresh], leftOut };
 }
 
-/** The squares of the mixed world while it wrapped around were 320 m wide, and there were two Midlands: which one each is now (see MIXED in sim/zones.ts). */
+/** The squares of the mixed world while it wrapped around were 320 m wide, and there were two Midlands. */
 const WRAPPED_SQUARE = 320;
-const SQUARES_NOW = [0, 1, 2, 1];
+/** What its squares were from west to east, while it was one row of them. */
+const ROW: ZoneId[] = ['start', 'average', 'warzone', 'average'];
 
-/** Moves everything in a mixed world from when it wrapped around to where its square is now. (Games, totems and the like come anew: the land is new.) */
-function unwrapSquares(state: SavedState) {
+/** Moves everything in a mixed world from when it was one row of zones (and before that wrapped around) to where its square is now. (Games, totems and the like come anew: the land is new. So do the storms: the Meadows have none any more.) */
+function moveSquares(state: SavedState, wrapped: boolean) {
+  const size = 2 * MIXED.halfSize!;
+  const now = (k: number) => MIXED.strips!.findIndex((z) => z.id === ROW[k]);
   const move = (p: unknown) => {
     if (!isPos(p)) return;
-    const k = Math.round(p.x / WRAPPED_SQUARE);
-    const now = SQUARES_NOW[((k % 4) + 4) % 4];
-    p.x += (now - 1) * 2 * (MIXED.halfSize ?? 0) - k * WRAPPED_SQUARE;
+    // Which square it was in, and where the middle of that one was.
+    const at = wrapped ? Math.round(p.x / WRAPPED_SQUARE) : Math.max(-1, Math.min(1, Math.round(p.x / size)));
+    const to = now(wrapped ? ((at % 4) + 4) % 4 : at + 1);
+    p.x += ((to % MIXED.columns!) - 1) * size - at * (wrapped ? WRAPPED_SQUARE : size);
+    p.z += (Math.floor(to / MIXED.columns!) - 1) * size;
   };
   const places: Partial<Record<ListName, string[]>> = {
     bikes: ['pos'],
@@ -334,16 +347,15 @@ function unwrapSquares(state: SavedState) {
     dropped: ['pos'],
     pyramids: ['pos'],
     shacks: ['pos'],
-    storms: ['from', 'to'],
     walls: ['a', 'b', 'center'],
     zeppelins: ['pos'],
   };
+  delete state.storms;
   for (const [list, keys] of Object.entries(places)) for (const x of things(state[list as ListName])) for (const k of keys) move(x[k]);
   for (const p of [...things(state.players), ...things(state.members).map((m) => m.player)]) if (isThing(p)) move(p.pos);
-  for (const x of [...things(state.storms), ...things(state.curses), ...Object.values(state.bots ?? {})] as { strip?: number; home?: number; strike?: unknown }[]) {
-    if (x.strip !== undefined) x.strip = SQUARES_NOW[x.strip] ?? 0;
-    if (x.home !== undefined) x.home = SQUARES_NOW[x.home] ?? 0;
-    if (x.strike) x.strike = null;
+  for (const x of [...things(state.curses), ...Object.values(state.bots ?? {})] as { strip?: number; home?: number }[]) {
+    if (x.strip !== undefined) x.strip = Math.max(0, now(x.strip));
+    if (x.home !== undefined) x.home = Math.max(0, now(x.home));
   }
 }
 

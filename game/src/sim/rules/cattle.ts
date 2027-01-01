@@ -192,15 +192,15 @@ export class CattleRules extends OnSim {
     return drove;
   }
 
-  /** From the north shore of a strip to the south shore, or the other way: past the towns, not through them. */
+  /** From the north side of a strip to the south side, or the other way: past the towns, not through them. */
   private droveStops(this: Sim, strip: number): Vec2[] {
     const { world: w, droveRng: rng } = this;
-    const H = w.halfZ - SHORE;
+    const H = w.stripWidth / 2 - SHORE;
     const south = rng.next() < 0.5;
-    const middle = w.middleOf(strip).x;
+    const { x: middle, z: across } = w.middleOf(strip);
     const towns = this.shacks.filter((s) => s.kind === 'town').map((s) => s.pos);
     return Array.from({ length: STOPS }, (_, i) => {
-      const z = (-H + (2 * H * i) / (STOPS - 1)) * (south ? 1 : -1);
+      const z = across + (-H + (2 * H * i) / (STOPS - 1)) * (south ? 1 : -1);
       let best = v(middle, z);
       let most = -Infinity;
       for (let k = 0; k < 12; k++) {

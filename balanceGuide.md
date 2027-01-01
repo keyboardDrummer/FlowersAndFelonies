@@ -20,13 +20,13 @@ checks too, since one number often moves several truths.
 
 **Changing the game.** A change that moves a truth updates its row here, in the same pull request.
 
-The start zone is called Meadows in the game, the average zone Midland, and the warzone Frozen Hell.
+The start zone is called Meadows in the game, the average zone Midland, and the warzone Frozen Hell. The six other zones are new (2027-01-01) and
+no truth here was checked for them, unless it says so.
 
-**Zones before the mixed world.** Balance each zone in its own world (start, average and warzone) first, and the mixed
-world only after that. The mixed world puts the three zones side by side, so in it the zones affect each other: players
-and bots walk from one zone into the next, and a game's pay depends on the zone it is in. Balancing it first would mix up
-a zone's own numbers with what its neighbours do to it. Once each zone holds its truths on its own, what still breaks in
-the mixed world comes from the zones meeting, and is balanced there.
+**Zones before the full world.** Balance each zone in its own world first, and the full world (`mixed` in the code) only after that. It puts
+the nine zones next to each other, so in it they affect each other: players and bots walk from one zone into the next, and a game's pay depends on the zone it is in.
+Balancing it first would mix up a zone's own numbers with what its neighbours do to it. Once each zone holds its truths on its own, what still breaks in
+the full world comes from the zones meeting, and is balanced there.
 
 Bots are the players in these checks. They show what the numbers do, not whether it is fun, and humans may play better.
 
@@ -116,9 +116,8 @@ These give a first estimate, a value to start from. Each section names the test 
   does not grow with the crowd: more players should mean a bigger map, not fuller games.
 - The map is an island in the sea, and does not wrap around (decided, 2026-12-31): so one town can be more central than another. Its area is A = (2 · `halfSize`)², beach included.
   Every zone, and every square of the mixed world, is 500 m × 500 m (decided, 2026-12-31): 4200 m² a player (400 m × 400 m earlier that day, which is as empty with 40 players; 320 m × 320 m until 2026-12-31, and the start zone 260 m × 260 m until 2026-12-28; older measurements and formulas below are for those).
-- The mixed world has the three zones side by side, each a square of 500 m × 500 m: start, average, warzone,
-  1500 m east-west and 500 m north-south. Each square has its zone's games and number of players, as in that zone's own world. So a public mixed
-  game has 180 players (`playersIn`).
+- The full world has the nine zones in three rows of three, each a square of 500 m × 500 m: 1500 × 1500 m. Each square has its zone's games, and 20 players
+  instead of 60: 180 in all (`playersIn`). See *Nine zones*.
 
 ## Player density
 
@@ -1020,6 +1019,10 @@ a town here is two shops or more close together:
 - **Midland** has 4.1 towns at a time (2.3 before) without planning them, and shops pay better. Planned as in the Meadows it would be 4.6, with one in the middle and others around it 89% of the time, but its shops
   would earn less (+240 to +370 over their life, against +1200 to +1500). Not done. One storm was not enough for the bigger map (a lone shop lasted 99 min instead of 77), so it has a light one too: 75 min.
 - **The mixed world** is three squares with 180 players (decided, 2026-12-31). With four squares it took 7.6 ms a step on the main thread with 240 players, against 4.6 with 160; three were not measured. At 60 steps a second there are 16.7 ms, drawing included.
+
+## Nine zones
+
+Decided (2027-01-01): see the designer guide. Measurements follow.
 
 ## Hovels
 

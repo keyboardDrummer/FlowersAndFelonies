@@ -37,7 +37,7 @@ export function landBlocks(world: World): Uint8Array {
  */
 export class NavGrid {
   readonly cell = 1;
-  /** Cells east-west and north-south (a mixed world is longer east-west). */
+  /** Cells east-west and north-south. */
   readonly nx: number;
   readonly nz: number;
   private readonly halfX: number;

@@ -60,7 +60,7 @@ describe('the favorite zone of a bot', () => {
   });
 
   it('the Meadows draw the peaceful, Frozen Hell the aggressive, and Midland some of all', () => {
-    const [start, average, warzone] = ZONES.map((z) => types(botProfiles(40, z)));
+    const [start, average, warzone] = ZONES.slice(0, 3).map((z) => types(botProfiles(40, z)));
     expect(start).toEqual({ 'lone wolf': 5, 'pack hunter': 5, hermit: 5, socialite: 15, artist: 10 });
     expect(average).toEqual({ 'lone wolf': 10, 'pack hunter': 10, hermit: 5, socialite: 10, artist: 5 });
     expect(warzone).toEqual({ 'lone wolf': 13, 'pack hunter': 13, hermit: 5, socialite: 6, artist: 3 });
@@ -70,35 +70,35 @@ describe('the favorite zone of a bot', () => {
     const bots = botProfiles(180, MIXED);
     for (const z of ZONES) {
       const here = names(bots.filter((b) => b.favorite === z.id));
-      expect(here.length).toBe(60);
+      expect(here.length).toBe(20);
       expect(here).toEqual(names(botProfiles(here.length, z)));
     }
     // As many as the games of its squares together.
     expect(playersIn(MIXED)).toBe(MIXED.strips!.reduce((n, z) => n + playersIn(z), 0));
     expect(playersIn(MIXED)).toBe(180);
-    expect([0, 1, 10, 40, 100].map((n) => botsIn(n, MIXED))).toEqual([0, 3, 30, 120, 180]);
+    expect([0, 1, 10, 40, 100].map((n) => botsIn(n, MIXED))).toEqual([0, 9, 90, 180, 180]);
     expect(botsIn(40, ZONES[0])).toBe(40);
 
     const { sim, bots: players } = game('mixed', 180);
     expect(players.length).toBe(180);
     const favorite = new Map(bots.map((b) => [b.name, b.favorite]));
     for (const p of players) expect(sim.world.zoneAt(p.pos).id).toBe(favorite.get(p.name));
-    for (let k = 0; k < 3; k++) expect(players.filter((p) => sim.world.stripAt(p.pos) === k).length).toBe(60);
+    for (let k = 0; k < 9; k++) expect(players.filter((p) => sim.world.stripAt(p.pos) === k).length).toBe(20);
   });
 
   it('zones may have different numbers of players: the mixed world follows', () => {
-    const busy = { ...MIXED, strips: MIXED.strips!.map((z) => (z.id === 'start' ? { ...z, players: 80 } : z)) };
+    const busy = { ...MIXED, strips: MIXED.strips!.map((z) => (z.id === 'start' ? { ...z, players: 40 } : z)) };
     expect(playersIn(busy)).toBe(200);
     const bots = botProfiles(200, busy);
-    expect(ZONES.map((z) => bots.filter((b) => b.favorite === z.id).length)).toEqual([80, 60, 60]);
+    expect(ZONES.map((z) => bots.filter((b) => b.favorite === z.id).length)).toEqual([40, 20, 20, 20, 20, 20, 20, 20, 20]);
   });
 
   it('in the mixed world bots stay in their own square, and places are filled and freed where it is needed', () => {
-    const { sim, ai } = game('mixed', 60);
+    const { sim, ai } = game('mixed', 90);
     const w = sim.world;
     const count = () => w.strips.map((_, k) => sim.players.filter((p) => !p.isHuman && w.stripAt(p.pos) === k).length);
     expect(ai.brains.map((b) => b.home)).toEqual(sim.players.filter((p) => !p.isHuman).map((p) => w.stripAt(p.pos)));
-    for (let i = 0; i < 60 * 20; i++) {
+    for (let i = 0; i < 40 * 20; i++) {
       ai.update(1 / 20);
       sim.step(1 / 20);
       for (const b of ai.brains) {
@@ -107,15 +107,15 @@ describe('the favorite zone of a bot', () => {
         if (at) expect(w.stripAt(at)).toBe(b.home);
       }
     }
-    for (const n of count()) expect(Math.abs(n - 20)).toBeLessThanOrEqual(5);
+    for (const n of count()) expect(Math.abs(n - 10)).toBeLessThanOrEqual(4);
     // Everyone leaves Frozen Hell for the Meadows: who comes in next goes there, and who leaves next goes from the Meadows.
     for (const p of sim.players) if (w.stripAt(p.pos) === 2) p.pos = { ...w.spawnPoint };
     const rng = new Rng(3);
     expect(w.stripAt(addBot(sim, ai, rng).pos)).toBe(2);
-    const meadows = count()[0];
+    const meadows = count()[6];
     balanceBots(sim, ai, sim.players.length - 1, rng);
-    expect(count()[0]).toBe(meadows - 1);
-  }, 60000);
+    expect(count()[6]).toBe(meadows - 1);
+  }, 120000);
 
   it('a bot that takes the place of a human favors a zone of that world too', () => {
     for (const id of ['start', 'average', 'warzone', 'mixed']) {

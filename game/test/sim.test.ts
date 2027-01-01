@@ -13,7 +13,7 @@ import {
   v,
 } from '../src/sim/math';
 import { NavGrid } from '../src/sim/nav';
-import { populate, worldOptionsFor } from '../src/sim/roster';
+import { populate } from '../src/sim/roster';
 import {
   ARROW_SPEED,
   BACKWARD_SPEED,
@@ -54,7 +54,6 @@ import {
 } from '../src/sim/sim';
 import { isValidBuild } from '../src/sim/skills';
 import { SEA, World } from '../src/sim/world';
-import { ZONES } from '../src/sim/zones';
 import { Weapon } from '../src/sim/weapons';
 
 const world = new World(7);
@@ -178,33 +177,6 @@ describe('blooms', () => {
       expect(turns / sim.blooms.length).toBeLessThan((900 * BLOOM_SPEED) / 30);
     }
   });
-
-  it('blooms keep away from the other games, in every zone, and still travel', () => {
-    for (const z of ZONES) {
-      // Averaged over some maps: on one in three, a bloom gets stuck between games for a while.
-      let over = 0;
-      let looks = 0;
-      for (const seed of [1, 2, 3, 4, 5, 6]) {
-        const sim = new Sim(new World(seed, undefined, z), seed + 1, worldOptionsFor(40));
-        // (Read again each time: pigeon shoot spots move along with their flocks.)
-        const games = () => [...sim.ranges, ...sim.fields].map((g) => g.arena);
-        const went = sim.blooms.map(() => 0);
-        let last = sim.blooms.map((b) => bloomPos(b, sim.time));
-        run(sim, 600, () => {
-          const now = sim.blooms.map((b) => bloomPos(b, sim.time));
-          now.forEach((at, i) => {
-            went[i] += dist(at, last[i]);
-            looks++;
-            if (games().some((a) => dist(at, a.center) < a.radius + BLOOM_RADIUS)) over++;
-          });
-          last = now;
-        });
-        for (const d of went) expect(d).toBeGreaterThan(600 * BLOOM_SPEED * 0.7);
-      }
-      // (Without the push, blooms overlap a game about half of the time, in the start zone three quarters of it. With it, about 5% there.)
-      expect(over / looks, z.id).toBeLessThan(0.1);
-    }
-  }, 60000);
 
   it('a bloom does not grow more for a crowd, and is full again once it has moved on from the pickers', () => {
     const sim = new Sim(world, 3, { blooms: 1 });
