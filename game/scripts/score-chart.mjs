@@ -3,6 +3,7 @@
  * in each zone should divide (two charts, and the table in the guide). These are intentions, not measurements. Run it from game/ after changing the numbers below:
  *
  *   node scripts/score-chart.mjs            (--json prints the numbers instead)
+ *   node scripts/score-chart.mjs --compare shares.json    what bots do next to what we want, from SHARES of train-bots.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -125,7 +126,27 @@ function bars() {
   return svg(W, TOP + 9 * ROW + 28 + 4, 'How the time in each zone should divide, by danger and by cooperation', out);
 }
 
-if (process.argv.includes('--json')) console.log(JSON.stringify({ GAMES, zones, SPLITS, TIME }));
+/** What the bots call the games in TIME, and the zones. */
+const MODES = {
+  Flowers: ['hunt'], Pigeons: ['shoot'], 'Keep-up': ['ball'], Herding: ['herd'], 'Bull chase': ['bull'], 'Driving cattle': ['drive'], Golf: ['golf'], Mushrooms: ['mushroom'],
+  Pickpocketing: ['steal'], Telekleptomania: ['crown'], Trade: ['carry', 'cart'], 'Bone curse': ['bones'], 'Fighting wolves': ['wolves', 'wall'], 'Devil quests': ['devil'], 'Angel quests': ['angel'],
+  'Nobles and their hunters': ['survival', 'gang'], 'Guarding, defending a village': ['guard', 'defend'], 'Revenge, kill contracts': ['revenge', 'mark'], Duels: ['duel'], 'Robbing crates': ['bandit'], Law: ['law'],
+};
+const IDS = ['start', 'oasis', 'jungle', 'goldwood', 'average', 'ashlands', 'snowfields', 'frostcanyons', 'warzone'];
+function compare(file) {
+  const shares = JSON.parse(readFileSync(file, 'utf8'));
+  const known = Object.values(MODES).flat();
+  for (const [id, time] of Object.entries(shares)) {
+    const z = IDS.indexOf(id);
+    const rows = TIME.map((t) => [t[0], MODES[t[0]].reduce((a, m) => a + (time[m] ?? 0), 0), t[4][z]]).filter(([, is, aim]) => is >= 0.5 || aim);
+    const other = Object.keys(time).filter((m) => !known.includes(m));
+    console.log(`${ZONES[z][0]} (is > should be): ${rows.map(([name, is, aim]) => `${name} ${is.toFixed(0)} > ${aim}`).join(', ')}${other.length ? `; not in the chart: ${other.join(', ')}` : ''}`);
+  }
+}
+
+const file = process.argv[process.argv.indexOf('--compare') + 1];
+if (process.argv.includes('--compare')) compare(file);
+else if (process.argv.includes('--json')) console.log(JSON.stringify({ GAMES, zones, SPLITS, TIME }));
 else {
   writeFileSync(new URL('game-scores.svg', DIR), scatter());
   writeFileSync(new URL('zone-time.svg', DIR), bars());

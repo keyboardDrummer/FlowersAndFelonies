@@ -423,11 +423,11 @@ wolves make it as dangerous as Frozen Hell. This is how the time played there sh
 ![How the time in each zone should divide, by danger and by cooperation](docs/images/zone-time.svg)
 
 Safe, risky and dangerous are decided for the Meadows, Midland and Frozen Hell, and the other zones follow from those (see *What players do
-in each zone* in `designerGuide.md`). How cooperative a zone is, is a proposal. In the Blooming Desert and the Fire Jungle the dangerous
+in each zone* in `designerGuide.md`). How cooperative a zone is, is decided too. In the Blooming Desert and the Fire Jungle the dangerous
 games are fighting wolves, which bots hardly do yet (0.3% of their time in games of 8 minutes, 2027-01-01). Draw the charts with `node scripts/score-chart.mjs`, in
 which the numbers are.
 
-The same for each game (proposed, 2027-01-01). An empty cell is a game that is not meant to be played there:
+The same for each game (decided, 2027-01-01). An empty cell is a game that is not meant to be played there:
 
 <!-- zone-time -->
 | % | Meadows | Blooming Desert | Fire Jungle | Goldwood | Midland | Ashlands | Snowfields | Frost Canyons | Frozen Hell |
