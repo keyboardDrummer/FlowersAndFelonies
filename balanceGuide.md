@@ -405,6 +405,37 @@ What PvP and zero sum mean exactly, with golf as the example of a game that pass
 
 Levers: the numbers of games in `zones.ts`, `thieves`, `STEAL_WISH`, and the multipliers. To try other numbers of games: `GAMES='{"herds":0}' node scripts/activity-share.mjs warzone`.
 
+### Competition and danger of each game
+
+Each game has two scores from 0 to 10 (**draft, 2027-01-01**: judged from what the game does, not measured). They only count the game
+itself, never its surroundings, like the types in `designerGuide.md`.
+
+- **Competition**: 0 = everyone gains together, 5 = you play for yourself, 10 = what you win, someone else loses.
+- **Danger**: 0 = you lose nothing, around 5 = you can lose coins or things, 10 = you lose your life.
+
+![Every game by competition (across) and danger (up)](docs/images/game-scores.svg)
+
+| Game | Competition | Danger | Why |
+| --- | --- | --- | --- |
+| Fighting wolves | 0 | 8 | Only others can free you, and you can die |
+| Keep-up, herding, bull chase, cattle drive | 1 | 0 | Everyone who helps is paid |
+| Flowers, pigeons | 5 | 0 | You play for yourself, from a shared supply |
+| Golf | 8 | 0 | Fixed prizes, and the first takes the best |
+| Mushrooms | 9 | 0 | Only one player gets each |
+| Bringing crates | 6 | 4 | Honest work, but you can be robbed |
+| Bone curse | 8 | 4 | Costs coins, not your life |
+| Pickpocketing | 10 | 4 | Pure theft |
+| Telekleptomania | 10 | 5 | Pure theft, and you can lose all you stole |
+| Guarding, defending a village | 6 | 8 | Protecting people by fighting others |
+| Robbing crates | 9 | 8 | You take goods by force |
+| Angel quest | 6 | 9 | Protecting people by fighting devils |
+| Nobility, gangs, law | 8 | 9 | Often in groups, against others |
+| Revenge, kill contracts | 9 | 9 | One against one |
+| Devil quest | 9 | 10 | Killing for coins, often in a pack |
+| Duel | 10 | 10 | The winner takes from the loser |
+
+Fighting wolves is the only game that is both dangerous and cooperative.
+
 ### Trained bots
 
 Bots go for the cheapest goal: distance ÷ how much they like the game (`PREFERENCE`). Nothing in that looks at pay, so until 2027-01-01 a game could pay far too much or too little without any bot
