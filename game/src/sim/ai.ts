@@ -448,27 +448,30 @@ const SHOP_SHARE = 1 / 3;
  * What a bot likes best. It still goes for whatever earns coins closest by,
  * but its favourite counts as this much closer: a lone wolf walks a bit further
  * for a devil totem, yet skips one that is really far away.
+ *
+ * How the types differ is made up; how much all of them like each game is trained on coins (npm run train:bots), so that
+ * they go where people who want coins would go. Train again after changing what a game pays.
  */
 export const PREFERENCE = {
   // Gathering flowers is quiet work: hermits like it most.
-  hunt: { peaceful: { solo: 1.5, team: 1.1 }, aggressive: 1 },
+  hunt: { peaceful: { solo: 6.7, team: 4.9 }, aggressive: 4.5 },
   // A pigeon shoot is about aim, which the aggressive like a little more.
-  shoot: { peaceful: 1.5, aggressive: 1.6 },
+  shoot: { peaceful: 0.6, aggressive: 0.65 },
   // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
-  // (With 0.5, it draws so many that 40% fewer seek nobility.)
-  crown: { peaceful: { solo: 0.35, team: 0.25 }, aggressive: { solo: 0.35, team: 0.3 } },
+  // (It leaves so little that training all but wrote it off.)
+  crown: { peaceful: { solo: 0.04, team: 0.03 }, aggressive: { solo: 0.04, team: 0.035 } },
   // Golf is a race that takes a good aim, and everyone plays for themselves in company.
-  golf: { peaceful: 1.3, aggressive: 1.5 },
+  golf: { peaceful: 0.6, aggressive: 0.7 },
   // Keep-up is team play.
-  ball: { solo: 0.55, team: 1.1 },
+  ball: { solo: 0.65, team: 1.3 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
-  devil: { peaceful: 1.2, aggressive: { solo: 3.2, team: 2 } },
+  devil: { peaceful: 1.6, aggressive: { solo: 4.2, team: 2.6 } },
   // An angel protects others.
-  angel: { peaceful: { solo: 0.8, team: 1.2 }, aggressive: { solo: 0.8, team: 1.8 } },
+  angel: { peaceful: { solo: 1.3, team: 1.9 }, aggressive: { solo: 1.3, team: 2.8 } },
   // Nobility is long and safest in numbers.
-  survival: { solo: 0.6, team: 1.2 },
+  survival: { solo: 0.9, team: 1.9 },
   /** Going after a killer for someone else: for those who help and can fight. */
-  law: { peaceful: { solo: 0.4, team: 1 }, aggressive: { solo: 1, team: 2.4 } },
+  law: { peaceful: { solo: 0.5, team: 1.3 }, aggressive: { solo: 1.3, team: 3 } },
 } satisfies Record<string, Lean>;
 
 /** Chance that it hides from a devil it spots unless its own caution is set. */
@@ -736,6 +739,8 @@ export class BotBrain {
   home: number | undefined;
   /** Where it is headed for coins. */
   goal: Goal | null = null;
+  /** How much it likes each game; scripts/train-bots.mjs gives every bot its own, to find out what pays. */
+  likes: Record<keyof typeof PREFERENCE, Lean> = PREFERENCE;
   private goalTimer = 0;
   /** When it may next consider leaving a crowded bloom. */
   private crowdedAt = 0;
@@ -1698,7 +1703,7 @@ export class BotBrain {
   private chooseGoal(withTotems: boolean, withShoots = withTotems): Goal | null {
     const sim = this.sim;
     const p = this.player;
-    const pref = (k: keyof typeof PREFERENCE) => lean(PREFERENCE[k], this.personality);
+    const pref = (k: keyof typeof PREFERENCE) => lean(this.likes[k], this.personality);
     const cur = this.goal;
     if (this.only === 'hunt') return { kind: 'hunt', clued: this.clue !== null };
     if (this.only === 'crown') {
@@ -1712,7 +1717,8 @@ export class BotBrain {
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
     // Every player over the comfortable number that it sees there counts as a walk: they share what the bloom grows.
     let best: Goal | null = { kind: 'hunt', clued: this.clue !== null };
-    let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill + BLOOM_CROWD_COST * Math.max(0, this.seenAtFlowers() + 1 - BLOOM_COMFORT)) / pref('hunt')) * this.whim();
+    // (Undivided by how much it likes flowers: in a crowd they pay less, however much it likes them.)
+    let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill) / pref('hunt') + BLOOM_CROWD_COST * Math.max(0, this.seenAtFlowers() + 1 - BLOOM_COMFORT)) * this.whim();
     if (cur?.kind === 'hunt') bestCost *= 0.8;
     if (withTotems) {
       for (const f of sim.fields) {

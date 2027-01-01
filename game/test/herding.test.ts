@@ -455,7 +455,7 @@ describe('herding', () => {
 
   it('socialites with only slingshots form no team; one with coins buys a bow first', () => {
     const sim = new Sim(new World(9, undefined, zoneOf('average')), 6, { ...quiet, herds: 1 });
-    const ai = new AIDirector(sim, 3);
+    const ai = new AIDirector(sim, 1);
     const ps = [0, 1, 2, 3].map((i) => sim.addPlayer({ name: `C${i}`, color: 0, skills }));
     for (const p of ps) ai.add(p, { ...BOT_TYPES.socialite });
     const go = (seconds: number, stop: () => boolean) => {

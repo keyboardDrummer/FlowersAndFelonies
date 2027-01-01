@@ -52,7 +52,7 @@ The cost makes a bot go for what earns coins closest by. Its personality makes f
 
 A few adjustments apply on top:
 
-- Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 75 m walk. Every player over four (itself included) that it sees there adds 50 m, and in a bloom that crowded it looks every 10 s whether something else is better. A bloom has no end, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
+- Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 75 m walk. Every player over four (itself included) that it sees there adds 50 m, however much it likes flowers, and in a bloom that crowded it looks every 10 s whether something else is better. A bloom has no end, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
 - A flock with 3 or fewer pigeons left costs double.
 - An empty keep-up field costs triple, because the game needs company.
 - An angel totem is less attractive while nobody is on a devil's quest.
@@ -77,19 +77,21 @@ The corners of the first two axes are the four plain types of bots:
 
 Not every corner has a type. The only creative one is the **Artist**, solitary and peaceful: a hermit in all it does, that decorates as well. In the tables below, an artist is a hermit.
 
-Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 3.2 means a devil totem 32 m away feels like 10 m to a lone wolf.
+Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 4.2 means a devil totem 42 m away feels like 10 m to a lone wolf.
 
 | Counts as closer | Lone wolf | Pack hunter | Hermit | Socialite |
 | --- | --- | --- | --- | --- |
-| Flower hunt | 1 | 1 | 1.5 | 1.1 |
-| Pigeon shoot | 1.6 | 1.6 | 1.5 | 1.5 |
-| Telekleptomania | 0.35 | 0.3 | 0.35 | 0.25 |
-| Golf | 1.5 | 1.5 | 1.3 | 1.3 |
-| Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
-| Devil totem | 3.2 | 2 | 1.2 | 1.2 |
-| Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |
-| Nobility totem | 0.6 | 1.2 | 0.6 | 1.2 |
-| Law totem | 1 | 2.4 | 0.4 | 1 |
+| Flower hunt | 4.5 | 4.5 | 6.7 | 4.9 |
+| Pigeon shoot | 0.65 | 0.65 | 0.6 | 0.6 |
+| Telekleptomania | 0.04 | 0.035 | 0.04 | 0.03 |
+| Golf | 0.7 | 0.7 | 0.6 | 0.6 |
+| Keep-up | 0.65 | 1.3 | 0.65 | 1.3 |
+| Devil totem | 4.2 | 2.6 | 1.6 | 1.6 |
+| Angel totem | 1.3 | 2.8 | 1.3 | 1.9 |
+| Nobility totem | 0.9 | 1.9 | 0.9 | 1.9 |
+| Law totem | 1.3 | 3 | 0.5 | 1.3 |
+
+How the types differ is made up. How much all of them like each game was **trained on coins** (2027-01-01, `npm run train:bots`): bots tried out other likings in hundreds of games, and what those who earned more had in common became the new ones. They stand in for people who want coins, so a game they avoid pays too little for the time it takes. See *Trained bots* in `balanceGuide.md`.
 
 | Chance that it... | Lone wolf | Pack hunter | Hermit | Socialite |
 | --- | --- | --- | --- | --- |

@@ -1,0 +1,193 @@
+/**
+ * Trains what the bots like (PREFERENCE in sim/ai.ts) on coins, so that they go where people who want coins would go (see
+ * *Trained bots* in balanceGuide.md). It learns one number per game: how many times more every personality likes it than now.
+ *
+ * In each round every bot of every game gets likings of its own, a random bit off the current ones. What those who earned more
+ * than others of their type have in common moves the current ones (an evolution strategy). The average of the later rounds is the
+ * result. Then, on maps it did not train on, half of the bots play with the trained likings and half with those of the code, and
+ * each seed is played twice, with the halves swapped.
+ *
+ * Usage: npm run train:bots [-- zones, comma separated]   (default: start,average,warzone: one set of likings for all of them)
+ *   ROUNDS=6; GAMES=12: games a zone in each round; TEST=6: test maps a zone; JOBS=8: games at a time; SEED=1000: the first map
+ *   FROM='{"ball":1.5}': start from these multipliers; with ROUNDS=0 it only tests them
+ * Coins count after what others take, and without what is spent.
+ */
+import { fork } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const DT = 1 / 20;
+const WARMUP = 60;
+const SPREAD = 0.5; // How far off the likings of each bot are (standard deviation of their logarithm).
+const STEP = 6; // How far a round moves: this times the slope, in standard deviations of income.
+const MAX_STEP = 0.6;
+const self = fileURLToPath(import.meta.url);
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+if (process.send) {
+  const sim = await import(pathToFileURL(process.argv[2]).href);
+  process.on('message', (job) => process.send(play(sim, job)));
+} else await main();
+
+/** Plays one game, and returns what every bot earned a minute, and how its likings were off. */
+function play({ AIDirector, botType, playersIn, populate, PREFERENCE, Sim, World, worldOptionsFor, zoneOf }, job) {
+  const { zone: id, seed, theta, half, seconds } = job;
+  const zone = zoneOf(id);
+  const bots = playersIn(zone);
+  const sim = new Sim(new World(seed, undefined, zone), seed + 1, worldOptionsFor(bots));
+  const ai = new AIDirector(sim, seed + 2);
+  sim.removePlayer(populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots }).id);
+  const keys = Object.keys(PREFERENCE);
+  const random = dice(seed);
+  const scaled = (l, k) => (typeof l === 'number' ? l * k : Object.fromEntries(Object.entries(l).map(([at, x]) => [at, scaled(x, k)])));
+  const out = new Map();
+  ai.brains.forEach((b, i) => {
+    const trained = half === undefined || i % 2 === half;
+    const off = keys.map(() => (half === undefined ? normal(random) : 0));
+    if (trained) b.likes = Object.fromEntries(keys.map((k, j) => [k, scaled(PREFERENCE[k], Math.exp(theta[j] + SPREAD * off[j]))]));
+    out.set(b.player.id, { type: botType(b.personality), trained, off, coins: 0, time: {}, earned: {} });
+  });
+  let on = false;
+  const earn = (p, coins) => {
+    const o = out.get(p.id);
+    if (!on || !o) return;
+    o.coins += coins;
+    const m = doing(ai.brainFor(p.id));
+    o.earned[m] = (o.earned[m] ?? 0) + coins;
+  };
+  const award = sim.award.bind(sim);
+  sim.award = (p, coins, kind) => {
+    earn(p, coins);
+    award(p, coins, kind);
+  };
+  const take = sim.takeCoins.bind(sim);
+  sim.takeCoins = (from, to, most, ...rest) => {
+    const coins = take(from, to, most, ...rest);
+    earn(from, -coins);
+    earn(to, coins);
+    return coins;
+  };
+  for (let n = 0; n < (WARMUP + seconds) / DT; n++) {
+    on = n * DT >= WARMUP;
+    ai.update(DT);
+    sim.step(DT);
+    if (on && n % 20 === 0) for (const b of ai.brains) {
+      const o = out.get(b.player.id);
+      if (o) o.time[doing(b)] = (o.time[doing(b)] ?? 0) + 1;
+    }
+  }
+  return { ...job, bots: [...out.values()].map((o) => ({ ...o, coins: (o.coins * 60) / seconds })) };
+}
+
+/** What a bot does, and for what walks to a game or totem count too. */
+function doing(b) {
+  if (!b) return 'left';
+  if (b.player.ghost) return 'ghost';
+  if (b.player.quest) return b.player.quest.kind;
+  if (b.mode === 'totem' && b.goal?.kind === 'totem') return b.goal.totem.kind;
+  return b.mode === 'range' ? 'shoot' : b.mode;
+}
+
+/** Random numbers from 0 to 1, the same for the same seed (mulberry32). */
+function dice(seed) {
+  let a = Math.imul(seed, 0x9e3779b1);
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function normal(random) {
+  return Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+}
+
+async function main() {
+  const zones = (process.argv[2] ?? 'start,average,warzone').split(',');
+  const [rounds, games, test, jobs, first] = [['ROUNDS', 6], ['GAMES', 12], ['TEST', 6], ['JOBS', 8], ['SEED', 1000]].map(([k, d]) => Number(process.env[k] ?? d));
+  const { rolldown } = await import('rolldown');
+  const dir = mkdtempSync(join(tmpdir(), 'train-bots-'));
+  const entry = join(dir, 'entry.ts');
+  const src = (file) => JSON.stringify(resolve(dirname(self), '../src/sim', file));
+  writeFileSync(entry, ['ai', 'roster', 'sim', 'world', 'zones'].map((f) => `export * from ${src(f)};`).join('\n'));
+  const bundle = join(dir, 'sim.mjs');
+  await (await rolldown({ input: entry, logLevel: 'silent' })).write({ file: bundle, format: 'esm' });
+  const { PREFERENCE } = await import(pathToFileURL(bundle).href);
+  const keys = Object.keys(PREFERENCE);
+  const workers = Array.from({ length: jobs }, () => fork(self, [bundle]));
+  const run = async (queue) => {
+    const results = [];
+    await Promise.all(
+      workers.map(async (w) => {
+        for (let job; (job = queue.shift()); ) {
+          results.push(
+            await new Promise((ok, no) => {
+              const died = () => no(new Error(`a game ended early: ${JSON.stringify(job)}`));
+              w.once('exit', died);
+              w.once('message', (r) => {
+                w.off('exit', died);
+                ok(r);
+              });
+              w.send(job);
+            }),
+          );
+        }
+      }),
+    );
+    return results;
+  };
+  try {
+    const from = JSON.parse(process.env.FROM ?? '{}');
+    for (const k of Object.keys(from)) if (!keys.includes(k)) throw new Error(`no such game: ${k} (there are ${keys.join(', ')})`);
+    let theta = keys.map((k) => Math.log(from[k] ?? 1));
+    const show = (t) => keys.map((k, i) => `${k} ${Math.exp(t[i]).toFixed(2)}`).join(', ');
+    // The result is the average of the second half of the rounds: each one wanders a little by chance.
+    const late = [];
+    for (let round = 0; round < rounds; round++) {
+      const played = await run(zones.flatMap((zone, z) => Array.from({ length: games }, (_, i) => ({ zone, seed: first + round * 1000 + z * 100 + i, theta, seconds: 240 }))));
+      const slopes = zones.map((zone) => slopesOf(played.filter((g) => g.zone === zone).flatMap((g) => g.bots), keys.length));
+      const error = Math.sqrt(mean(slopes.map((s) => 1 / s.n)) / zones.length);
+      const slope = keys.map((_, i) => mean(slopes.map((s) => s.slope[i])));
+      console.log(`round ${round + 1}: ${zones.map((z, i) => `${z} ${slopes[i].income.toFixed(0)}`).join(', ')} coins a minute`);
+      console.log(`  pull, in standard errors: ${keys.map((k, i) => `${k} ${(slope[i] / error).toFixed(1)} (${slopes.map((s) => (s.slope[i] * Math.sqrt(s.n)).toFixed(1)).join(' ')})`).join(', ')}`);
+      theta = theta.map((t, i) => t + Math.max(-MAX_STEP, Math.min(MAX_STEP, STEP * slope[i])));
+      console.log(`  likings ×: ${show(theta)}`);
+      if (round >= rounds / 2) late.push(theta);
+    }
+    if (late.length) theta = keys.map((_, i) => mean(late.map((t) => t[i])));
+    const tested = await run(zones.flatMap((zone) => Array.from({ length: 2 * test }, (_, i) => ({ zone, seed: 90000 + (i >> 1), half: i % 2, theta, seconds: 480 }))));
+    console.log(`trained (×): ${show(theta)}`);
+    for (const zone of zones) {
+      const mine = tested.filter((g) => g.zone === zone);
+      if (!mine.length) continue;
+      const income = (bots, trained) => mean(bots.filter((b) => b.trained === trained).map((b) => b.coins));
+      const maps = [...new Set(mine.map((g) => g.seed))].map((seed) => mine.filter((g) => g.seed === seed).flatMap((g) => g.bots));
+      const gains = maps.map((bots) => income(bots, true) - income(bots, false));
+      const gain = mean(gains);
+      const error = Math.sqrt(mean(gains.map((g) => (g - gain) ** 2)) / Math.max(1, gains.length - 1));
+      console.log(`${zone}, ${maps.length} new maps: ${income(maps.flat(), false).toFixed(0)} coins a minute as in the code, trained ${gain >= 0 ? '+' : ''}${gain.toFixed(0)} (± ${error.toFixed(0)}), better on ${gains.filter((g) => g > 0).length}`);
+      const sum = (trained, what, k) => maps.flat().filter((b) => b.trained === trained).reduce((a, b) => a + (b[what][k] ?? 0), 0);
+      const all = [...new Set(maps.flat().flatMap((b) => Object.keys(b.time)))];
+      const [t0, t1] = [false, true].map((t) => all.reduce((a, k) => a + sum(t, 'time', k), 0));
+      const rows = all.map((k) => ({ k, now: sum(false, 'time', k) / t0, then: sum(true, 'time', k) / t1, pays: ((sum(false, 'earned', k) + sum(true, 'earned', k)) * 60) / (sum(false, 'time', k) + sum(true, 'time', k)) }));
+      const shown = rows.filter((r) => Math.max(r.now, r.then) >= 0.01).sort((a, b) => b.now - a.now);
+      console.log(`  time, in the code > trained (coins a minute): ${shown.map((r) => `${r.k} ${(100 * r.now).toFixed(0)}% > ${(100 * r.then).toFixed(0)}% (${r.pays.toFixed(0)})`).join(', ')}`);
+    }
+  } finally {
+    for (const w of workers) {
+      w.removeAllListeners('exit');
+      w.kill();
+    }
+    rmSync(dir, { recursive: true });
+  }
+}
+
+/** How income goes with each liking: the slope per SPREAD, in standard deviations of income, among bots of the same type. */
+function slopesOf(bots, size) {
+  const types = Map.groupBy(bots, (b) => b.type);
+  const rest = bots.map((b) => b.coins - mean(types.get(b.type).map((q) => q.coins)));
+  const sd = Math.sqrt(mean(rest.map((x) => x * x)));
+  return { n: bots.length, income: mean(bots.map((b) => b.coins)), slope: Array.from({ length: size }, (_, i) => mean(bots.map((b, j) => (b.off[i] * rest[j]) / sd))) };
+}

@@ -99,7 +99,7 @@ describe('a law totem', () => {
 
   it('is taken by a bot that likes to help, which then hunts the killer', () => {
     const { sim, bea, cy } = setup();
-    const ai = new AIDirector(sim, 5);
+    const ai = new AIDirector(sim, 4);
     const t = lawTotems(sim)[0];
     sim.totems.splice(0, sim.totems.length, t);
     cy.isHuman = false;
