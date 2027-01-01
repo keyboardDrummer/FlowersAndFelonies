@@ -57,6 +57,7 @@ import {
 import { EMOTES } from './sim/emotes';
 import { MEAT_SECONDS, running } from './sim/bull';
 import { MUSHROOM_PICK_TIME } from './sim/mushrooms';
+import { prowls } from './sim/wolves';
 import { CROWN_GLINT_EVERY, CROWN_VEIL } from './sim/crown';
 import { alive } from './sim/herding';
 import { Vec2 } from './sim/math';
@@ -170,6 +171,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['mushroom', 'mushroom close to you'],
   ['deer', 'deer you can see'],
   ['cow', 'cattle you can see'],
+  ['wolf', 'wolves you can see'],
   ['bull', 'bull you can see'],
   ['meat', 'meat of a bull'],
   ['crate', 'crates of goods to trade'],
@@ -1589,6 +1591,10 @@ export class Hud {
     for (const c of sim.cattle) {
       if (c.state === 'dead' || !(this.view.debug || sim.noticesCow(me, c))) continue;
       drawIcon(ctx, ICONS.cow, tx(c.pos.x), tz(c.pos.z), 0.55 * k, ICON_COLORS.cow);
+    }
+    for (const w of sim.wolves) {
+      if (!prowls(w) || !(this.view.debug || sim.noticesCow(me, w))) continue;
+      drawIcon(ctx, ICONS.wolf, tx(w.pos.x), tz(w.pos.z), 0.7 * k, ICON_COLORS.wolf);
     }
     for (const b of sim.bulls) {
       if (!running(b) || !(this.view.debug || sim.noticesCow(me, b))) continue;

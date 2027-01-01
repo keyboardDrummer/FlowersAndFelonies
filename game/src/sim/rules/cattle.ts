@@ -413,8 +413,8 @@ export class CattleRules extends OnSim {
     });
   }
 
-  /** Moves a cow on, or a bull: along the bank, around trees and houses, and through a fence only when it runs. */
-  moveCow(this: Sim, c: Pick<Cow, 'pos' | 'vel'> & { state: Cow['state'] | 'run' }, dt: number) {
+  /** Moves a cow on, or another animal: along the bank, around trees and houses, and through a fence only when it runs. */
+  moveCow(this: Sim, c: Pick<Cow, 'pos' | 'vel'> & { state: string }, dt: number, radius = COW_RADIUS) {
     if (!c.vel.x && !c.vel.z) return;
     const w = this.world;
     const step = scale(c.vel, dt);
@@ -432,7 +432,7 @@ export class CattleRules extends OnSim {
       return;
     }
     const from = c.pos;
-    let pos = this.alongWalls(from, to, COW_RADIUS + WALL_HALF);
+    let pos = this.alongWalls(from, to, radius + WALL_HALF);
     for (let i = this.fences.length - 1; i >= 0; i--) {
       const f = this.fences[i];
       if (!within(f.a, pos, FENCE_LENGTH + 1)) continue;
@@ -441,7 +441,7 @@ export class CattleRules extends OnSim {
       if (!crosses && dist(on, pos) >= COW_RADIUS) continue;
       if (c.state !== 'roam') {
         this.fences.splice(i, 1);
-        this.log('fence', c.state === 'run' ? 'A bull ran through a fence' : 'A cow ran through a fence', 'bad', [], on);
+        this.log('fence', `A ${'prey' in c ? 'wolf' : c.state === 'run' ? 'bull' : 'cow'} ran through a fence`, 'bad', [], on);
         continue;
       }
       // Back to the side it came from.
@@ -450,8 +450,8 @@ export class CattleRules extends OnSim {
     }
     // (Between two pieces that meet it might slip through.)
     if (this.fences.some((f) => within(f.a, pos, FENCE_LENGTH + 1) && crossesFence(f, from, pos))) pos = from;
-    for (const o of [...w.obstaclesNear(pos, COW_RADIUS), ...this.shacks.filter((s) => within(s.pos, pos, 6)).map(shackBody)]) {
-      const r = o.radius + COW_RADIUS;
+    for (const o of [...w.obstaclesNear(pos, radius), ...this.shacks.filter((s) => within(s.pos, pos, 6)).map(shackBody)]) {
+      const r = o.radius + radius;
       const off = sub(pos, o.pos);
       if (len(off) >= r) continue;
       const side = norm(v(-c.vel.z, c.vel.x));

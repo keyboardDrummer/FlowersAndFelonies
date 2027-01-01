@@ -22,7 +22,7 @@ export const stable = building({
   shop: false,
   neutral: false,
   botsWreck: false,
-  placing: ({ sim, at }) => (sim.stablesNear(at).length ? ' (herds come to this land already)' : ' (the first here: herds will come)'),
+  placing: ({ sim, at }) => (sim.stablesNear(at).length ? ' (herds come to this land already)' : sim.wolfLand(at) ? ' (the first here: herds will come, and wolves)' : ' (the first here: herds will come)'),
   legend: 'stable',
   sign: SIGNS.barn,
   manual: {
@@ -31,7 +31,8 @@ export const stable = building({
     section: () => `
     <h4 id="stables" data-at="stables">Stables</h4>
     <ul>
-      <li>A stable costs <b>${STABLE_COST} coins</b>, and can only stand in the Meadows. As long as there is one, <b>herds of cattle</b> cross the land, and without one none come. One is enough for the whole zone.</li>
+      <li>A stable costs <b>${STABLE_COST} coins</b>, and can only stand in the Meadows, the Blooming Desert, the Fire Jungle, Midland or the Ashlands. As long as there is one, <b>herds of cattle</b> cross the land, and without one none come. One is enough for the whole zone.</li>
+      <li>Everywhere but in the Meadows a stable draws <b>wolves</b> too: put it inside the walls of a town (see <i>Wolves</i>).</li>
       <li>Cattle are at home there: drive them to it with your guild, and every cow pays (see <i>Cattle drive</i>). Anyone may bring a herd to any stable, and the pay goes to those who drove it, not to the owner.</li>
       <li>A herd needs room. The edge of a town, with open land around it, is a better place than between the houses, and cattle do not go through walls.</li>
       <li>It has no upkeep, and lightning does it no harm. Three hits bring it down, which pays a devil +${COINS_PER_STABLE}.</li>

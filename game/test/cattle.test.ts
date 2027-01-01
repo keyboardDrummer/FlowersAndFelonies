@@ -37,7 +37,7 @@ import { botProfiles } from '../src/sim/roster';
 import { towerRide } from '../src/sim/rules/lookouts';
 import { emptyInput, Player, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
-import { MIXED, zoneOf } from '../src/sim/zones';
+import { MIXED, zoneOf, ZONES } from '../src/sim/zones';
 import { statusLine } from '../src/statusLine';
 
 const quiet = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, golf: 0, storms: [], totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
@@ -115,9 +115,9 @@ describe('a drove of cattle', () => {
     expect(sim.placeShack('stable', at(strip), 0)).toBe(sim.stablesNear(at(strip))[0]);
   });
 
-  it('only comes in the Meadows', () => {
-    expect([...game(5, 'start').droveAt.keys()]).toEqual([0]);
-    expect(game(5, 'average').droveAt.size + game(5, 'warzone').droveAt.size).toBe(0);
+  it('only comes in the Meadows and the zones with wolves', () => {
+    expect(ZONES.filter((z) => game(5, z.id).droveAt.size).map((z) => z.id).sort()).toEqual(['ashlands', 'average', 'jungle', 'oasis', 'start']);
+    expect(ZONES.filter((z) => z.games.wolves).map((z) => z.id).sort()).toEqual(['ashlands', 'average', 'jungle', 'oasis']);
   });
 
   it('is seen from much further on a watchtower', () => {

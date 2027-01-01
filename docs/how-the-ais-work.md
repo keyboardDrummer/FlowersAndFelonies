@@ -256,6 +256,15 @@ A team that kills nothing for two minutes breaks up, and its members play other 
 **Challenges.** Bots never challenge the gods at a challenge totem: that is up to people. They know where a challenge goes on, and play along. At a keep-up post there they wait until they are three, and pass the ball to someone who may touch it. A herding team of three leaves the deer there alone, and a bigger one makes its circle tighter (106°) before it closes in. Cattle they drive as always, and lose more cows.
 
 
+## Wolves
+
+`game/src/sim/wolfGuard.ts`. The rules are under *Wolves* in `game/README.md`.
+
+- **Close by.** A bot with a blade or a bow fights wolves within 16 m, and holds back when a friend would be hit. One without slings a stone at the wolf that comes for it, and then runs to the nearest player with a weapon.
+- **A friend in need** comes first: a bot goes for a wolf that holds someone, with whatever it has.
+- **The howl.** When a pack is after a stable within 130 m, each bot rolls once whether it comes: 90 to 100% of the bots that like teams, 35 to 50% of the loners. It buys a weapon on the way if it has none. When the stable is behind closed walls they do not bother.
+- **Their own stables** go inside the ring where the walls of the town would stand, in zones with wolves. But bots build no walls, so a town needs players for that.
+
 ## Driving cattle
 
 A drive is something a guild does together (`src/sim/drover.ts`).
