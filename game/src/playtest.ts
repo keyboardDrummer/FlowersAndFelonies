@@ -85,6 +85,12 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one while the herd has its backs to you, and keep still when one looks your way. You and two of them have a bow: mind who stands behind the deer.',
   },
   {
+    id: 'challenge',
+    label: 'Challenge the gods',
+    help: 'You stand at a challenge totem, and five cooperative AI players play keep-up at the post close by. Press E: for five minutes a pillar of light stands over the totem, and keep-up, deer and cattle within 80 m are harder and pay double. Now the last two who touched a ball cannot touch it, so it takes three. Then try the herd of deer that is about: it takes four to corner one, and it sees you coming from behind.',
+    zone: 'start',
+  },
+  {
     id: 'cattle',
     label: 'Cattle drive',
     help: 'You are the lookout on the watchtower of your guild\'s town, and the fourteen AI players about are in your guild. A herd of cattle comes past: look for its dust, take up the binoculars (E) and blow the horn at it (F or click). That calls the guild together. Climb down (X) and drive the herd to the stable outside the town with them: walk behind the cows, do not run. I puts up a piece of fence, which only cows mind. Every cow that comes home pays, shared by all who drove them. Then another herd comes.',
@@ -236,6 +242,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return golfTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
+    case 'challenge':
+      return challengeTest(sim, opts);
     case 'cattle':
       return cattleTest(sim, opts);
     case 'bulls':
@@ -521,6 +529,28 @@ function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   }
   sim.addHerd(1, w.findLand(rng, at, 25, 32));
   return { me, step: (dt) => ai.update(dt) };
+}
+
+// ---- a challenge -----------------------------------------------------------------
+
+/** A challenge totem in front of you, a keep-up field with cooperative bots next to it, and a herd on the other side. */
+function challengeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
+  const totem = sim.totems.find((t) => t.kind === 'challenge')!;
+  const post = sim.fields.reduce((a, b) => (dist(a.arena.center, totem.pos) <= dist(b.arena.center, totem.pos) ? a : b)).arena.center;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: w.findLand(rng, totem.pos, 1.5, 2.2), tag: opts.humanTag ?? undefined });
+  me.item = me.carried = 'bow';
+  for (const [i, b] of botProfiles(5).entries()) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, post, 3, 10) });
+    if (i < 2) p.item = p.carried = 'bow';
+    ai.add(p, { ...b.personality, ...BOT_TYPES.socialite });
+  }
+  sim.step(1 / 60); // (the herds are there)
+  for (const d of sim.deer.filter((x) => x.herd === 1)) sim.deer.splice(sim.deer.indexOf(d), 1);
+  sim.addHerd(1, w.findLand(rng, add(totem.pos, scale(sub(totem.pos, post), 0.5)), 15, 30));
+  return { me, look: heading(sub(totem.pos, me.pos)), step: (dt) => ai.update(dt) };
 }
 
 // ---- a crowded bloom --------------------------------------------------------------

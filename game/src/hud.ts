@@ -1,3 +1,4 @@
+import { CHALLENGE_PAY, CHALLENGE_RANGE, CHALLENGE_SECONDS } from './sim/challenge';
 import { reviverPrompt } from './reviverPanel';
 import { squarePrompt } from './guildPanel';
 import type { AnyBuilding } from './buildings';
@@ -126,15 +127,16 @@ type BuildChoice = ShackKind | 'decor' | 'walls';
 const spendOn = (kind: BuildChoice) => (kind === 'decor' ? 'monuments' : kind === 'walls' ? 'building' : shareOf(kind));
 const DECOR_TILE = 0xc2459a;
 const WALL_TILE = 0x7d776b;
-const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem' };
+const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem', challenge: 'challenge totem' };
 /** What the manual calls the part about each kind of totem. */
-const TOTEM_PLACES: Record<TotemKind, string> = { devil: 'devil', angel: 'angel', revive: 'ghosts', survival: 'nobility', judge: 'revenge', law: 'law' };
+const TOTEM_PLACES: Record<TotemKind, string> = { devil: 'devil', angel: 'angel', revive: 'ghosts', survival: 'nobility', judge: 'revenge', law: 'law', challenge: 'challenge' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'any', key: '1', label: 'Any totem' },
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
   { kind: 'survival', key: '5', label: '<span class="survival">Nobility</span> totem' },
+  { kind: 'challenge', key: '6', label: '<span class="challenge">Challenge</span> totem' },
 ];
 /** The places bots get angry at you for joining. */
 const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full game of telekleptomania' };
@@ -177,6 +179,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['angel', 'angel totem'],
   ['survival', 'nobility totem'],
   ['law', 'law totem'],
+  ['challenge', 'challenge totem: harder games, more pay'],
   ['revive', 'revival totem (ghosts only)'],
   ['judge', 'judge totem (ghosts only)'],
 ];
@@ -764,6 +767,10 @@ export class Hud {
       prompt = nearQuestTotem.law.foe === me.id ? '<b class="law">Law totem</b>: whoever takes it hunts you' : '<b class="law">Law totem</b>: someone else can hunt your killer';
     else if (totem?.kind === 'angel')
       prompt = `<kbd>E</kbd>: become an <b class="angel">angel</b> for ${fmt(ANGEL_QUEST_SECONDS)} · kill or disarm devils${me.carried ? '' : ' · <span class="warn">you have no weapon</span>'}`;
+    else if (totem?.kind === 'challenge')
+      prompt = `<kbd>E</kbd>: <b class="challenge">challenge the gods</b> for ${fmt(CHALLENGE_SECONDS)} · keep-up, deer and cattle around here get harder, and pay ×${CHALLENGE_PAY}`;
+    else if (nearQuestTotem?.challengeUntil !== undefined && !me.ghost)
+      prompt = `<b class="challenge">The gods are challenged</b>, ${fmt(nearQuestTotem.challengeUntil - sim.time)} left · keep-up, deer and cattle around here pay ×${CHALLENGE_PAY}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? '<kbd>E</kbd>: open the market' : reviverPrompt(sim, me);
     else if (!this.shopOpen() && golfPrompt(sim, me, this.view.golfShot)) prompt = golfPrompt(sim, me, this.view.golfShot);
@@ -1036,6 +1043,8 @@ export class Hud {
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
       if (own && e.type === 'karma') this.pop(`☯ ${escapeHtml(e.text.replace(this.me.name, 'You'))}`, 'threat');
       if (own && e.type === 'law') this.pop('⚖ You left your revenge to the law<br><small>Someone else can go after your killer at the law totem here</small>');
+      if (e.type === 'challenge' && e.involves.includes(this.me.id)) this.pop(`⚡ ${escapeHtml(own ? e.text.replace(this.me.name, 'You') : e.text)}`);
+      if (e.type === 'challengeEnd' && e.involves.includes(this.me.id)) this.pop(`⚡ ${escapeHtml(e.text)}`);
       if (own && e.type === 'village') this.pop(`⚔ ${escapeHtml(e.text.replace(`${this.me.name} belongs`, 'You belong'))}`);
       // A pack of devils: you are in it, or it set out close by.
       if (e.type === 'pack' && (e.involves.includes(this.me.id) || (e.at && within(this.me.pos, e.at, PACK_NEWS_RANGE)))) this.pop(`😈 ${escapeHtml(e.text)}`, e.involves.includes(this.me.id) ? '' : 'threat');
@@ -1459,6 +1468,16 @@ export class Hud {
       if (ghostOnly(t.kind) && !me.ghost && !all) continue; // the ghost world's: the living do not see them
       const live = sim.totems.find((x) => x.id === id);
       ctx.globalAlpha = all || (live && sim.canSeeTotem(me, live)) ? 1 : 0.6;
+      // How far a challenge reaches.
+      if (live?.challengeUntil !== undefined) {
+        ctx.strokeStyle = TOTEM_COLORS.challenge;
+        ctx.lineWidth = 2 * k;
+        ctx.setLineDash([6 * k, 4 * k]);
+        ctx.beginPath();
+        ctx.arc(tx(t.pos.x), tz(t.pos.z), CHALLENGE_RANGE * s, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       drawIcon(ctx, ICONS[t.kind], tx(t.pos.x), tz(t.pos.z), 0.95 * k, TOTEM_COLORS[t.kind]);
       ctx.globalAlpha = 1;
     }

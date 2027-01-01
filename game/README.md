@@ -133,7 +133,7 @@ Each is a game of its own, and the full world (`mixed`) has all nine in three ro
 | Fire Jungle | 3 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 3 big | 0 | no |
 | Ashlands | 2 / 2 / 3 / 2 | 1 / 5 / 4 | 3 / 3 / 1 | 1 light, 1 big | 0.5 | yes |
 
-Cattle drives and bull chases are only in the Meadows.
+Cattle drives and bull chases are only in the Meadows. Every cooperative and mixed zone has two challenge totems (see Challenging the gods); the competitive ones have no games for them.
 
 What goes by danger alone:
 
@@ -339,6 +339,23 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 | Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
 | Law (blue, a constable's helmet) | Stands for 3 minutes where someone came back who could have taken revenge. The first other player to press E gets that revenge quest (see Revenge) |
+| Challenge (a white temple with a thunderbolt) | Press E to make the cooperative games around it harder for 5 minutes, and pay double (see Challenging the gods) |
+
+### Challenging the gods
+
+There are two difficulties for cooperative games: the usual one, and the one within 80 m of a challenge totem for 5 minutes after someone pressed E there.
+Harder means that it takes more players who work together. The numbers live in `src/sim/challenge.ts`, `herding.ts` and `cattle.ts`, the rules in `src/sim/rules/challenges.ts`.
+
+| Game | Usual | In a challenge | Counts where |
+| --- | --- | --- | --- |
+| Keep-up | The last one to touch a ball cannot touch it: 2 players | The last two cannot: 3 players | the ball was served |
+| Herding | Cornered when no gap is wider than 150°: 3 players. Blind behind its back | No wider than 112°: 4 players. Sees all around, and an arrow is sure from 5 m only | the deer is |
+| Cattle | Cows mind a walker from 7 m; 30 to 80% are nervous | From 6 m, and 30% of the steady ones are nervous too | people took the herd on (nobody drove it for 60 s before) |
+| Pay | ×1 | ×2, on top of the zone's | |
+
+It is no quest, and free: the difficulty is the price. Anyone alive can do it, and nobody can call it off. It does not last longer by pressing again. Bots leave it to people, but play along:
+they wait for a third at a keep-up post, and a herding team of three leaves those deer alone. A keep-up post that is the only one around a
+challenge totem stays within its reach when it moves, and a totem that lost its post goes to another. T, then 6, senses the way to one.
 
 ### Revenge
 

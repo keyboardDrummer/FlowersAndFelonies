@@ -85,6 +85,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G11 | A cattle drive is hard and takes a crowd: three bots bring few cows home, ten sometimes half and sometimes far fewer, and never the whole herd | decided | `cattle.test.ts` | Holds since cows can break out (2026-12-31, bots): in 14 full games with 60 bots, one herd each, 18 of 60 on average (8 to 28); in 80 drives by ten bots with the stable 85 m away 33 (10 to 53), and by three next to none. Before that (2026-12-30, 85 m to the town): 3 bring next to none of the 60, 6 most, 10 nearly all. In 8 full games of 30 minutes with 40 bots about 55 of 60 a herd (14 herds, the worst 38), 18 to 108 coins a bot-minute of driving. The first stable stood after 5 to 15 minutes |
 | G12 | Flower hunts are not crowded: at most 10% of the time that players pick is in a bloom with more than four of them | proposed | `node scripts/density.mjs start` | Holds (2026-12-31, 16 games of 10 min): 7% (3 to 11% per game); 9% before bots liked pigeon shoots more. It was 17% on the first island, and 4% before that. In Midland 8% (16% before the same changes) and in Frozen Hell 3% (12 games of 10 min each) |
 | G13 | Few games stand unplayed in the Meadows: a bloom at most 25% of the time, golf 35%, and a pigeon shoot or keep-up field 50% | proposed | `node scripts/density.mjs start` | **Not for keep-up** (2026-12-31, 16 games of 10 min): 19% for blooms, 27% golf, 38% pigeon shoots (53% on the same seeds while flocks settled on the shore), 54% keep-up (47%). Herds of deer 69%. See *Player density* |
+| G14 | While the gods are challenged, a cooperative game takes more players or brings in less, and still pays those who play it well more than the usual difficulty | decided; the numbers proposed | `challenge.test.ts` | Holds (2027-01-01, bots): see the table about challenges further down |
 
 ## Danger and death
 
@@ -256,6 +257,16 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 
 Herding: a deer is cornered when the widest gap between the players within 22 m is under 150°, and breaks out again at 178°. *n* players leave a gap of at
 least 360° / *n*, so two (180°) never corner it and three (120°) can.
+
+In a challenge (see *Challenging the gods* in `game/README.md`) that is 112° and 119°, so three cannot and four (90°) can. Measured (2027-01-01):
+
+| | Usual | In a challenge |
+| --- | --- | --- |
+| Players with bows who walk in on a deer: 3 / 4 / 5 / 6 kill it | 64 / 88 / 92 / 88% | 0 / 36 / 88 / 80% |
+| Keep-up, coins a minute for each of 3 / 4 / 5 / 6 bots (6 games of 2 min) | 164 / 141 / 152 / 141 | 254 / 166 / 197 / 166 |
+| Cattle that ten bots bring home (12 drives) | 53% | 33% |
+
+So a challenge pays bots 18 to 55% more at keep-up, and about a quarter more for cattle, as long as there are enough of them.
 
 | Multiplier | Start | Average | Warzone |
 | --- | --- | --- | --- |

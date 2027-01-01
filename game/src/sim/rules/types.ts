@@ -29,7 +29,7 @@ export interface Unwelcome {
 }
 /** From this far off an emoji over someone's head is noticed (name tags show up to 45 m). */
 export const EMOTE_RANGE = 30;
-export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge' | 'law';
+export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge' | 'law' | 'challenge';
 export type Item = Weapon | 'slingshot';
 export type Sport = 'pigeons';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
@@ -323,6 +323,8 @@ export type EventType =
   | 'bullGone'
   | 'bullHit'
   | 'cattle'
+  | 'challenge'
+  | 'challengeEnd'
   | 'karma'
   | 'deer'
   | 'fence'
