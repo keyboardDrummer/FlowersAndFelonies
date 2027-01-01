@@ -5,7 +5,10 @@ import { v } from '../src/sim/math';
 import { stormPos } from '../src/sim/storm';
 import { DEVIL_QUEST_SECONDS, PACK_SECONDS } from '../src/sim/rules';
 import {
+  GRID,
   MIXED,
+  PLAYS,
+  RISKS,
   WORLDS,
   zoneOf,
   ZONES,
@@ -13,29 +16,42 @@ import {
 
 const mixed = (seed = 5) => new World(seed, undefined, MIXED);
 const step = (sim: Sim, seconds: number) => {
-  for (let t = 0; t < seconds; t += 1 / 30) sim.step(1 / 30);
+  for (let t = 0; t < seconds; t += 1 / 20) sim.step(1 / 20);
 };
 /** The zone of each thing's spot, counted per strip. */
-const perStrip = (w: World, spots: { x: number; z: number }[]) => [0, 1, 2].map((k) => spots.filter((p) => w.stripAt(p) === k).length);
+const perStrip = (w: World, spots: { x: number; z: number }[]) => w.strips.map((_, k) => spots.filter((p) => w.stripAt(p) === k).length);
 
-describe('the mixed world', () => {
+/** Squares by number: the rows go from the north (competitive) to the south (cooperative), and from west (safe) to east (dangerous). */
+const [MIDLAND, FROZEN_HELL, GOLDWOOD, MEADOWS] = [4, 2, 3, 6];
+
+describe('the full world', () => {
   let w = mixed();
 
-  it('is on the start screen, next to the three zones', () => {
-    expect(WORLDS.map((z) => z.id)).toEqual(['start', 'average', 'warzone', 'mixed']);
+  it('is on the start screen, next to the nine zones', () => {
+    expect(WORLDS.map((z) => z.id)).toEqual(['start', 'average', 'warzone', 'goldwood', 'snowfields', 'oasis', 'frostcanyons', 'jungle', 'ashlands', 'mixed']);
     expect(zoneOf('mixed')).toBe(MIXED);
   });
 
-  it('has, west to east, start, average and warzone: square zones, on one long island', () => {
-    expect([w.sizeX, w.sizeZ]).toEqual([1500, 500]);
-    expect(w.stripWidth).toBe(w.sizeZ);
-    const zoneAtX = (x: number) => w.zoneAt(v(x, 0)).id;
-    // Squares 500 m wide.
-    expect([-740, -500, -260, -240, 0, 240, 260, 500, 740].map(zoneAtX)).toEqual(['start', 'start', 'start', 'average', 'average', 'average', 'warzone', 'warzone', 'warzone']);
-    expect([0, 1, 2].map((k) => w.middleOf(k).x)).toEqual([-500, 0, 500]);
-    // Sea at both ends, but none where the squares meet.
-    expect([w.inlandAt(v(-749, 0)) < 0, w.inlandAt(v(749, 0)) < 0]).toEqual([true, true]);
-    for (const x of [-250, 250]) expect(w.inlandAt(v(x, 0))).toBeGreaterThan(100);
+  it('is a square of three by three zones: more dangerous to the east, more competitive to the north', () => {
+    expect([w.sizeX, w.sizeZ]).toEqual([1500, 1500]);
+    expect([w.columns, w.rows, w.stripWidth]).toEqual([3, 3, 500]);
+    const rows = [-500, 0, 500].map((z) => [-740, -260, -240, 240, 260, 740].map((x) => w.zoneAt(v(x, z)).id));
+    expect(rows).toEqual([
+      ['snowfields', 'snowfields', 'frostcanyons', 'frostcanyons', 'warzone', 'warzone'],
+      ['goldwood', 'goldwood', 'average', 'average', 'ashlands', 'ashlands'],
+      ['start', 'start', 'oasis', 'oasis', 'jungle', 'jungle'],
+    ]);
+    PLAYS.forEach((play, row) =>
+      RISKS.forEach((risk, column) => {
+        const k = row * 3 + column;
+        expect(w.middleOf(k)).toEqual(v((column - 1) * 500, (row - 1) * 500));
+        expect([w.strips[k].play, w.strips[k].risk]).toEqual([play, risk]);
+        expect(w.stripAt(w.middleOf(k))).toBe(k);
+      }),
+    );
+    // Sea (or a canyon) all around, but none where the squares meet.
+    for (const p of [v(-749, 0), v(749, 0), v(0, -749), v(0, 749)]) expect(w.inlandAt(p)).toBeLessThan(0);
+    for (const at of [-250, 250]) for (const p of [v(at, 0), v(0, at), v(at, at)]) expect(w.inlandAt(p)).toBeGreaterThan(100);
     expect(w.zoneAt(w.spawnPoint).id).toBe('start');
   });
 
@@ -45,30 +61,33 @@ describe('the mixed world', () => {
     w = mixed();
     const trees = perStrip(w, w.trees.map((t) => t.pos));
     own.forEach((o, k) => {
-      expect(o.size).toEqual([w.stripWidth, w.sizeZ]);
+      expect(o.size).toEqual([w.stripWidth, w.stripWidth]);
       expect(Math.abs(trees[k] / o.trees - 1)).toBeLessThan(0.15);
     });
   });
 
   it('has no hard borders: the land shades from one zone into the next', () => {
-    for (let x = -w.halfX; x < w.halfX; x += 0.5) {
-      const mix = w.mixAt(x);
-      expect(mix.reduce((s, m) => s + m.weight, 0)).toBeCloseTo(1);
-    }
+    for (let x = -w.halfX; x < w.halfX; x += 7) for (let z = -w.halfZ; z < w.halfZ; z += 7) expect(w.mixAt(v(x, z)).reduce((s, m) => s + m.weight, 0)).toBeCloseTo(1);
     // Half and half on a border, all of one zone well inside it.
-    expect(w.mixAt(-250).map((m) => m.weight)).toEqual([0.5, 0.5]);
-    expect(w.mixAt(-250 - ZONE_BLEND - 1)).toEqual([{ strip: 0, weight: 1 }]);
-    // The hills do not jump at a border (start: 0.6 of the usual, average: 1).
-    for (let x = -270; x < -230; x += 1) expect(Math.abs(w.landAt(x + 1).hills - w.landAt(x).hills)).toBeLessThan(0.05);
-    // More trees in the warzone than in the start, per strip.
+    expect(w.mixAt(v(-250, 0)).map((m) => m.weight)).toEqual([0.5, 0.5]);
+    expect(w.mixAt(v(0, 250)).map((m) => m.weight)).toEqual([0.5, 0.5]);
+    expect(w.mixAt(v(-250 - ZONE_BLEND - 1, 0))).toEqual([{ strip: GOLDWOOD, weight: 1 }]);
+    // All four where four meet.
+    expect(w.mixAt(v(-250, 250)).map((m) => m.weight)).toEqual([0.25, 0.25, 0.25, 0.25]);
+    // The hills do not jump at a border (the Meadows have 0.6 of the usual, the Blooming Desert 0.9).
+    for (let d = -270; d < -230; d += 1) {
+      expect(Math.abs(w.landAt(v(d + 1, 500)).hills - w.landAt(v(d, 500)).hills)).toBeLessThan(0.05);
+      expect(Math.abs(w.landAt(v(-500, -d + 1)).hills - w.landAt(v(-500, -d)).hills)).toBeLessThan(0.05);
+    }
+    // More trees in Frozen Hell than in the Meadows.
     const trees = perStrip(w, w.trees.map((t) => t.pos));
-    expect(trees[2]).toBeGreaterThan(trees[0] * 2);
+    expect(trees[FROZEN_HELL]).toBeGreaterThan(trees[MEADOWS] * 2);
   });
 
   it('gives each strip its own zone\'s games and totems', () => {
     const sim = new Sim(mixed(), 6);
     const strips = MIXED.strips!;
-    expect(strips.map((z) => z.id)).toEqual(['start', 'average', 'warzone']);
+    expect(strips.map((z) => z.id)).toEqual(GRID.map((z) => z.id));
     const counts = (x: keyof (typeof ZONES)[0]['games']) => strips.map((z) => z.games[x]);
     expect(perStrip(sim.world, sim.ranges.map((r) => r.arena.center))).toEqual(counts('shootSpots'));
     expect(perStrip(sim.world, sim.fields.map((r) => r.arena.center))).toEqual(counts('ballFields'));
@@ -78,14 +97,16 @@ describe('the mixed world', () => {
       expect(perStrip(sim.world, sim.totems.filter((t) => t.kind === kind).map((t) => t.pos))).toEqual(strips.map((z) => z.totems[kind]));
     // Revival totems are further apart where it is more dangerous.
     const revive = perStrip(sim.world, sim.totems.filter((t) => t.kind === 'revive').map((t) => t.pos));
-    expect(revive[0]).toBeGreaterThan(revive[1]);
-    expect(revive[1]).toBeGreaterThan(revive[2]);
+    for (const row of [0, 3, 6]) {
+      expect(revive[row]).toBeGreaterThan(revive[row + 1]);
+      expect(revive[row + 1]).toBeGreaterThan(revive[row + 2]);
+    }
     // Each zone's storms.
     strips.forEach((z, k) => expect(sim.storms.filter((s) => sim.world.stripAt(s.from) === k).map((s) => s.kind)).toEqual(z.storms));
     // Neutral shacks: in each strip those of its zone.
     const shacks = (k: number) => sim.shacks.filter((s) => sim.world.stripAt(s.pos) === k).map((s) => s.kind).sort();
     strips.forEach((z, k) => expect(shacks(k)).toEqual([...z.neutralShacks].sort()));
-  }, 60000);
+  }, 120000);
 
   it('keeps games in their strip when they move on', () => {
     const sim = new Sim(mixed(7), 8);
@@ -108,11 +129,11 @@ describe('the mixed world', () => {
     expect(sim.storms.map((s) => sim.world.stripAt(s.to))).toEqual(storms);
     // Mushrooms: each strip has its zone's number, but for one that may just have burst.
     const mushrooms = perStrip(sim.world, sim.mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos));
-    ZONES.forEach((z, k) => {
+    MIXED.strips!.forEach((z, k) => {
       expect(mushrooms[k]).toBeLessThanOrEqual(z.games.mushrooms!);
       expect(mushrooms[k]).toBeGreaterThanOrEqual(z.games.mushrooms! - 1);
     });
-  }, 60000);
+  }, 120000);
 
   it('lets kites pull a storm into another zone, and the wind takes it back', () => {
     const sim = new Sim(mixed(), 8);
@@ -122,18 +143,17 @@ describe('the mixed world', () => {
     p.kite = storm.id;
     sim.time += 1;
     sim.stepKites();
-    expect(sim.world.stripAt(storm.to)).toBe(1);
+    expect(sim.world.stripAt(storm.to)).toBe(MIDLAND);
     p.kite = null;
     sim.time = storm.arrivesAt;
-    expect(sim.world.stripAt(stormPos(storm, sim.time))).toBe(1);
+    expect(sim.world.stripAt(stormPos(storm, sim.time))).toBe(MIDLAND);
     sim.sendStorm(storm);
-    expect(sim.world.stripAt(storm.to)).toBe(0);
+    expect(sim.world.stripAt(storm.to)).toBe(GOLDWOOD);
   });
 
   it('pays what the zone pays where it happens', () => {
     const sim = new Sim(mixed(), 6);
-    const at = (x: number) => sim.payAt(v(x, 0)).flower;
-    expect([at(-500), at(0), at(500)]).toEqual(ZONES.map((z) => Math.round(z.multiplier.soloSafe * COINS_PER_FLOWER)));
+    expect(GRID.map((_, k) => sim.payAt(sim.world.middleOf(k)).flower)).toEqual(GRID.map((z) => Math.round(z.multiplier.soloSafe * COINS_PER_FLOWER)));
     // Where you start: the start zone's pay.
     expect(sim.pay.flower).toBe(COINS_PER_FLOWER);
   });
@@ -143,7 +163,7 @@ describe('the mixed world', () => {
     const skills = { sight: 4, sixthSense: 4, running: 4 };
     const player = (x: number) => sim.addPlayer({ name: `P${x}`, color: 0, skills, pos: v(x, 0) });
     // Devils are out for longer where villages are at war.
-    for (const [strip, seconds] of [[1, DEVIL_QUEST_SECONDS], [2, PACK_SECONDS]]) {
+    for (const [strip, seconds] of [[MIDLAND, DEVIL_QUEST_SECONDS], [FROZEN_HELL, PACK_SECONDS]]) {
       const totem = sim.totems.find((t) => t.kind === 'devil' && sim.world.stripAt(t.pos) === strip)!;
       const p = player(strip);
       p.pos = { ...totem.pos };

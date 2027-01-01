@@ -2854,10 +2854,11 @@ export class BotBrain {
     const p = this.player;
     if (p.ghost || p.crown || busy(p) || p.ritual || this.gang || this.shooting || this.golfing || this.protecting) return;
     if (this.goal?.kind === 'totem' && this.gathers(this.goal.totem)) return;
-    for (const t of this.sim.totems) {
+    for (const t of this.sim.questTotems()) {
+      if (!this.gathers(t) || !this.atHome(t.pos)) continue;
       // The call for nobility is heard some way off, and a gathering is seen from further than a totem.
-      const noticed = this.sim.canSeeTotem(p, t) || (t.kind === 'survival' && within(p.pos, t.pos, SURVIVAL_CALL_RANGE));
-      if (!this.gathers(t) || !this.atHome(t.pos) || !noticed || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
+      const noticed = (t.kind === 'survival' && within(p.pos, t.pos, SURVIVAL_CALL_RANGE)) || this.sim.canSeeTotem(p, t);
+      if (!noticed || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
       const key = `${t.id}@${t.gatherUntil ?? t.readyAt}`;
       if (!this.joinRolls.has(key)) {
         if (this.joinRolls.size > 50) this.joinRolls.clear();
@@ -4188,10 +4189,10 @@ export class BotBrain {
       const away = perp > 1e-3 ? scale(lateral, -1 / perp) : v(-dir.z, dir.x);
       steer = add(steer, scale(away, ((clearance - perp) / clearance) * 2));
     };
-    const { world, ranges, fields, totems, shacks } = this.sim;
+    const { world, ranges, fields, shacks } = this.sim;
     for (const o of world.obstaclesNear(p.pos, 4)) avoid(o.pos, o.radius);
     for (const spots of [ranges, fields]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
-    for (const t of totems) if (within(t.pos, p.pos, 6) && !(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
+    for (const t of this.sim.totemsNear(p.pos, 6)) if (!(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
     for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(shackBody(s).pos, shackRadius(s));
     for (const d of this.sim.decorNear(p.pos, 4.5)) if (decorSpec(d.kind).radius) avoid(d.pos, decorSpec(d.kind).radius);
     input.move = norm(steer);

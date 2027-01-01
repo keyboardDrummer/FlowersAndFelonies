@@ -55,7 +55,7 @@ export const townSquare = building({
       <li>A town square costs <b>${TOWN_COST} coins</b>. Whoever builds it <b>names the town</b>: that name is on its clock tower and on the whole map (see <i>Crystal balls</i>). No two towns have the same name.</li>
       <li>The town belongs to the <b>guild</b> of whoever builds it, if they are in one (see <i>Guilds</i>).</li>
       <li>Every shop within <b>${TOWN_REACH} m</b> of it earns its owner <b>${pct(TOWN_BOOST - 1)} more</b> on every sale, whoever built the square. Customers pay the same. It also takes ${TOWN_SHOP_HITS} hits instead of ${SHACK_HP} to bring one down; lightning still burns it with one bolt.</li>
-      <li>Town squares keep at least <b>${TOWN_GAP} m</b> apart, and in the Meadows and Frozen Hell <b>${PLANNED_TOWN_GAP} m</b>: half a minute on foot, along a road.</li>
+      <li>Town squares keep at least <b>${TOWN_GAP} m</b> apart, and in all zones but Midland <b>${PLANNED_TOWN_GAP} m</b>: half a minute on foot, along a road.</li>
       <li>It is a waypoint too: roads run to it just the same (see <i>Roads</i>).</li>
       <li>The square itself comes down with ${SHACK_HP} hits, and pays a devil +${COINS_PER_TOWN}. Lightning does it no harm. The name goes with it.</li>
     </ul>

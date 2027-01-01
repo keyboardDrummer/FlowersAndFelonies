@@ -152,7 +152,7 @@ describe('a save from another version of the game', () => {
       }),
     );
     expect(w.afresh.sort()).toEqual(['flowers', 'golf']);
-    expect(w.sim.golfCourses.length).toBe(1);
+    expect(w.sim.golfCourses.length).toBe(0);
     expect(w.sim.blooms.every((b) => b.growsAt >= w.sim.time)).toBe(true);
     expect(w.sim.shacks.every((s) => s.price === 1)).toBe(true);
     expect([w.me.boots, w.me.crate, w.me.stats.kills]).toEqual(['plain', null, 0]);
@@ -162,18 +162,30 @@ describe('a save from another version of the game', () => {
     play(w, 60);
   });
 
+  it('has no storms, golf or coin magnets left where the zone no longer has them', () => {
+    const g = game('average', 2);
+    const old = parseSave(saveText(save(g, 'average')));
+    old.build = 'older';
+    old.state.storms![0].kind = 'hail';
+    const same = openSave(old);
+    expect([same.leftOut, same.sim.storms.length, same.sim.golfCourses.length, same.sim.crowns.length]).toEqual([1, 1, 1, 6]);
+    // As an old world in the Meadows: they had all three.
+    const meadows = openSave({ ...old, zone: 'start' });
+    expect([meadows.sim.storms.length, meadows.sim.golfCourses.length, meadows.sim.golfBalls.length, meadows.sim.crowns.length]).toEqual([0, 0, 0, 0]);
+    play(meadows, 10);
+  });
+
   it('loses what the game no longer has', () => {
     const w = again(
       edited((s) => {
         s.state.shacks!.push({ ...s.state.shacks![0], id: 900, kind: 'lightningRod' });
         s.state.decorations!.push({ ...s.state.decorations![0], id: 901, kind: 'plasmaLamp' });
         s.state.totems!.push({ ...s.state.totems![0], id: 902, kind: 'moon' });
-        s.state.storms![0].kind = 'hail';
         Object.assign(s.state.players[0], { carried: 'rapier', item: 'rapier', boots: 'stilts', owned: ['beanie', 'cape-of-doom'], crate: 77, ride: { vehicle: 5, seat: 'driver', phase: 'riding', start: 0, end: 0 } });
         s.state.players[1].bones = { curse: 99, nth: 2, paid: 0, ribs: 7, downUntil: 0, dazedUntil: 0, gear: { weapon: 'rapier', weaponLeft: 5, boots: 'plain', bootsLeft: 0 } };
       }),
     );
-    expect(w.leftOut).toBe(4);
+    expect(w.leftOut).toBe(3);
     expect(w.sim.shacks.some((s) => s.id === 900)).toBe(false);
     expect([w.me.carried, w.me.item, w.me.boots, w.me.crate, w.me.ride]).toEqual([null, 'slingshot', 'plain', null, null]);
     expect(w.me.owned).not.toContain('cape-of-doom');

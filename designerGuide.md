@@ -140,17 +140,43 @@ What this tells us:
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start** (called Meadows in the game), **average** (called Midland) and **warzone** (called Frozen Hell). The start zone offers mostly safe games, a few risky ones and no dangerous ones: new players first learn the world without being drawn into games that cost them their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no quest invites players to kill. All numbers below are starting points to be tuned by playtesting.
+The world changes along two dimensions, which are independent of each other (decided, 2027-01-01):
+
+- **How players relate**: cooperative (everyone in the game gains), mixed, or competitive (always zero sum: what one wins, another does not).
+- **What you can lose**: nothing (safe), something now and then (mixed), or a lot (dangerous): coins, things, your place and your buildings.
+
+Every combination of the two is a zone, so there are nine. As they lie in the full world, seen from above:
+
+| | Safe (west) | Mixed | Dangerous (east) |
+| --- | --- | --- | --- |
+| **Competitive (north)** | Snowfields (`snowfields`) | Frost Canyons (`frostcanyons`) | Frozen Hell (`warzone`) |
+| **Mixed** | Goldwood (`goldwood`) | Midland (`average`) | Ashlands (`ashlands`) |
+| **Cooperative (south)** | Meadows (`start`) | Blooming Desert (`oasis`) | Fire Jungle (`jungle`) |
+
+**You can see both dimensions.** Each has its own sign in the land, so a zone shares one with every neighbor, and the mixed zones follow from the others:
+
+- How players relate is **the season**: spring where there is plenty for everyone, autumn where it runs out, and winter where you have to be first. Scarcity is what makes people compete.
+- The danger is **the ground**: fertile land with water in the streams, dry red rock with canyons, and black volcanic land with lava.
+
+So Midland is a desert in autumn, and a cooperative dangerous zone is a jungle in bloom between rivers of lava.
+
+**What is in a zone follows from its place**:
+
+- *Cooperative*: keep-up, herding, and in the Meadows cattle. Bots attack nobody. *Competitive*: golf and mushrooms, and where there is something to lose also coin magnets, nobles and devils; no keep-up or herding. *Mixed*: some of both. Flowers and pigeons are everywhere.
+- *Safe*: nothing takes what you have: no lightning, no thieves, no coin magnets, no totems that ask you to kill, and bots attack nobody. New players start in the Meadows.
+- *Dangerous together*: if players do not threaten each other, something else must. That is the lightning: it kills and burns shops, and it takes a team with kites to pull a big storm off a town.
+
+AI players attack nobody in the safe and the cooperative zones: when annoyed they use only their slingshot, which kills nobody. Nothing forbids humans to steal, kill or duel there, but no quest invites them to. All numbers below are starting points to be tuned by playtesting. Where this chapter says start, average and warzone it is about those three zones, the diagonal from the safest to the wildest: they are balanced, and the six others are new.
 
 ## What players do in each zone
 
-Decided, as shares of the time players spend playing:
+Decided for the three zones of the diagonal, as shares of the time players spend playing (since 2027-01-01 the Meadows are quite safe, so there it is 0 : 0 : 100 instead of 0 : 10 : 90):
 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Dangerous | 0% | 25% | 50% |
-| Risky | 10% | 25% | 25% |
-| Safe | 90% | 50% | 25% |
+| Risky | 0% | 25% | 25% |
+| Safe | 100% | 50% | 25% |
 
 So dangerous : risky : safe is 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone. Ghosts and errands such as shopping are left out. It is time and not the number of games, because pickpocketing and duels have no place on the map to count. `node scripts/activity-share.mjs start` (or `average`, `warzone`) measures it; `balanceGuide.md` has the results.
 
@@ -158,10 +184,10 @@ A starting point for how that divides over the types of games (only the shares a
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | 35% | 10% | 5% |
-| Cooperative safe | 30% | 15% | 10% |
-| Competitive safe | 25% | 25% | 10% |
-| Competitive risky | 10% | 25% | 25% |
+| Solo safe | 50% | 10% | 5% |
+| Cooperative safe | 50% | 15% | 0% |
+| Competitive safe | 0% | 25% | 20% |
+| Competitive risky | 0% | 25% | 25% |
 | Competitive dangerous | 0% | 25% | 50% |
 
 ## The bone curse
@@ -181,9 +207,9 @@ A weapon only puts a skeleton down for a while: it brings the one who hit it no 
 
 ## What games pay in each zone
 
-More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone get ×1 too.
+More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay, by how dangerous it is; how players relate there makes no difference. The baseline, ×1, is the safe zones for safe games, and the mixed ones for risky and dangerous games. Players who steal or duel in a safe zone get ×1 too.
 
-| Type | Start | Average | Warzone |
+| Type | Safe | Mixed | Dangerous |
 | --- | --- | --- | --- |
 | Solo safe | ×1 | ×1.5 | ×3 |
 | Cooperative safe | ×1 | ×1.5 | ×2.5 |
@@ -195,23 +221,23 @@ More risk, more reward. Every game has a base pay, which is higher for riskier t
 - Safe games get the highest multipliers, because the zone adds the most risk to them. A dangerous game is already dangerous by itself, and its base pay covers that.
 - Solo safe games in the warzone have the highest multiplier of all: you play them without anyone to watch your back. They are rare and everyone knows they pay well, so expect company.
 
-## For now: three separate servers
+## One zone, or the full world
 
-Until the world is large enough to hold all three zones, each zone is a server of its own: players choose one before they join. Each has its own land, games and look. The rest of this chapter is about the goal: one world in which the zones blend into each other.
+Players choose before they join: one of the nine zones as a world of its own, or the full world. Each zone has its own land, games and look.
 
-## The mixed world
+## The full world
 
-Next to the three servers there is a fourth choice: a mixed world with all three zones. Each zone is a square of 500 × 500 m, and the three squares lie side by side: the world is one island, 1500 m east-west and 500 m north-south. From west to east they are start, average and warzone, so it gets more dangerous the further east you go.
+The full world has all nine zones (decided, 2027-01-01; it was a row of three). Each is a square of 500 × 500 m, and they lie three by three as in the table above: the world is one island of 1500 × 1500 m. It gets more dangerous the further east you go, and more competitive the further north. You start in the Meadows, in the south-west, and Frozen Hell is in the opposite corner.
 
-Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storms and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is. The rest of a zone goes by place too: whether bots attack (where the victim is), whether a crown's coins can be taken, whether villages raid each other, and how many shops bots build. A crown may be carried into another zone, but the next one comes up in its own. Players can pull a storm into another zone with kites; when they let go, the wind takes it back to its own. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
+Each square is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storms and its pay. Games stay in their square when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is. The rest of a zone goes by place too: whether bots attack (where the victim is), whether a crown's coins can be taken, whether villages raid each other, and how many shops bots build. A crown may be carried into another zone, but the next one comes up in its own. Players can pull a storm into another zone with kites; when they let go, the wind takes it back to its own. Within about 20 m of where zones meet, the land, its colours and the sky shade from one into the other, so there is no line to see.
 
-Each square is that zone's own world: as big, with the same land and games and 60 players, so a public mixed game is for 180 (decided, 2026-12-31; it was four squares, with two of the average zone, of 400 × 400 m and 40 players each). The AI players of a square are the ones that favor its zone, and they mostly stay there.
+Each square is as big as that zone's own world, with the same land and games, but with 20 players instead of 60: 180 in all. One browser plays all the bots, and 540 are too many for it (see `balanceGuide.md`). So the full world is emptier, and its games are less crowded. The AI players of a square are the ones that favor its zone, and they mostly stay there.
 
 ## Creating zones without borders
 
 There is no line where one zone ends and the next begins, and no rule that checks which zone you are in before allowing something. A zone is a place where the circumstances make a certain behavior worthwhile. The numbers above hold in the heart of each zone, and blend gradually in between.
 
-The world is an island, with the sea around it, but for Midland: that ends in a canyon all around it. The zones are ordered by distance from the start: the warzone is the area furthest from it, and the average zone is everything in between.
+The world is an island, with the sea around it, but for the zones with canyons: those end in a canyon. The zones are ordered by distance from the start, in both dimensions: the warzone is the furthest from it.
 
 Circumstances that create the zones:
 

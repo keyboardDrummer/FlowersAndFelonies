@@ -1,17 +1,26 @@
 /**
- * Zones: the start, average and warzone (see designerGuide.md), which players know as Meadows, Midland and Frozen Hell. For now each zone is a game of its own:
- * there are three public games to choose from, and a private game is played in one of them.
+ * The nine zones (see designerGuide.md): every combination of how players relate to each other (cooperative, mixed, competitive) and how
+ * much they can lose (safe, mixed, dangerous). Each is a game of its own, public or private, and the full world has all nine in a square.
  *
- * A zone forbids players nothing: anyone can attack anyone in all of them, though bots do not in the start zone. It sets the circumstances: which games
+ * You can see both from afar. The season tells how players relate: spring where there is plenty for everyone, autumn where it runs out,
+ * and winter where you have to get there first. The ground tells the danger: water in the streams where it is safe, deep canyons
+ * in between, and lava where it is dangerous. (See render/zoneLooks.ts.)
+ *
+ * A zone forbids players nothing: anyone can attack anyone in all of them, though bots do so only in some. It sets the circumstances: which games
  * are around and what they pay, how open the land is, and how far it is to a weapon or back to life.
  */
 import { BOT_KINDS, NEUTRAL_KINDS, ShackKind } from '../buildings';
 import { PLANNED_TOWN_GAP } from '../buildings/townSquare';
 import type { StormKind } from './storm';
 
-export type ZoneId = 'start' | 'average' | 'warzone';
-/** What you choose on the start screen: one zone, or the mixed world that has all three. */
+export type ZoneId = 'start' | 'average' | 'warzone' | 'goldwood' | 'snowfields' | 'oasis' | 'frostcanyons' | 'jungle' | 'ashlands';
+/** What you choose on the start screen: one zone, or the full world that has all nine. */
 export type WorldId = ZoneId | 'mixed';
+
+/** How players relate to each other in a zone, from south to north in the full world. Competitive is always zero sum. */
+export type Play = 'cooperative' | 'mixed' | 'competitive';
+/** What you can lose in a zone, from west to east in the full world: nothing where it is safe; coins, things, your place and your buildings where it is not. */
+export type Risk = 'safe' | 'mixed' | 'dangerous';
 
 /** The types of games, from the designer guide. */
 export type GameType = 'soloSafe' | 'cooperativeSafe' | 'competitiveSafe' | 'competitiveRisky' | 'competitiveDangerous';
@@ -39,6 +48,9 @@ export interface Zone {
   name: string;
   /** What to call it in a sentence: "Plain zone". */
   title: string;
+  /** Where it is on the two axes of the world. */
+  play: Play;
+  risk: Risk;
   /** One line for the start screen. */
   blurb: string;
   /** What you can lose there, in a few words. */
@@ -86,11 +98,13 @@ export interface Zone {
   /** What the streams are there. Left out: water. */
   streams?: StreamKind;
   /**
-   * A world of several zones: squares side by side from west to east, each as big as halfSize says, so that the world
-   * is one square north-south and as many squares long east-west. You start in that of the start zone.
-   * Each strip is its zone: the land, the games and their pay, and what bots do there. Left out: one zone everywhere.
+   * A world of several zones: a grid of squares (called strips in the code), each as big as halfSize says, row by row from the north-west. You start in that
+   * of the start zone. Each is its zone: the land, the games and their pay, and what bots do there. What is in the streams must be the same
+   * for a whole column (see World.streamKindAt). Left out: one zone everywhere.
    */
   strips?: Zone[];
+  /** How many squares it is wide, if it has several. */
+  columns?: number;
 }
 
 const USUAL_LAND: Terrain = { hills: 1, boulders: 260, trees: 900, grove: 0.9, open: 0.06, blossom: 0.7, bridgeEvery: 50 };
@@ -103,6 +117,8 @@ export const PLAIN: Zone = {
   id: 'plain',
   name: 'Plain',
   title: 'Plain zone',
+  play: 'mixed',
+  risk: 'mixed',
   blurb: '',
   danger: '',
   multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
@@ -116,44 +132,67 @@ export const PLAIN: Zone = {
   terrain: USUAL_LAND,
 };
 
+/** What games pay by how dangerous the zone is: more risk, more reward (see the designer guide). How players relate there makes no difference. */
+const PAY: Record<Risk, Record<GameType, number>> = {
+  safe: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
+  mixed: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
+  dangerous: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
+};
+
+/** Nothing to lose: no lightning, no thieves, no totems that ask you to kill, and bots attack nobody. */
+const SAFE = {
+  risk: 'safe',
+  multiplier: PAY.safe,
+  totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
+  storms: [],
+  reviveDistance: 28,
+  duelWish: 0,
+  botsFight: false,
+  // Three of each for 40 players, like the cobblers, and two markets: enough for three villages.
+  playersPer: { melee: 13, ranged: 13, fun: 20 },
+} satisfies Partial<Zone>;
+
+/** What the danger is where players work together: not each other, but the lightning. It takes a team of kites to pull a big storm off a town. */
+const STORMY = {
+  totems: { devil: 0, angel: 0, survival: 0, judge: 2 },
+  duelWish: 0,
+  botsFight: false,
+} satisfies Partial<Zone>;
+
+/** What all zones have. */
+const ALL = { ...BIG, neutralShacks: NEUTRAL_KINDS, botShacks: BOT_KINDS, villages: true } satisfies Partial<Zone>;
+
 /**
- * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up, herding and cattle drives. Competitive safe: golf and mushrooms. Competitive risky: telekleptomania (the crowns). Competitive dangerous: the devil, angel and nobility quests, and duels.
- * Competitive risky is also pickpocketing: it has no place of its own, so it is not counted here. (The warzone
- * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
+ * Which games a zone has follows from its two axes:
+ * - Cooperative: keep-up, herding, and cattle to drive home. Competitive: golf and mushrooms, and where there is something to lose also
+ *   telekleptomania (the crowns), nobles and devils. Mixed: some of both. Everywhere flowers and pigeons, for who likes to be on their own.
+ * - Safe: nothing takes what you have. More danger comes from other players where they compete, and from storms where they work together.
+ * Pickpocketing and duels have no place of their own, so they are not counted here (see thieves and duelWish).
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [
   {
+    ...ALL,
+    ...SAFE,
     id: 'start',
     name: 'Meadows',
     title: 'Meadows',
-    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf and mushrooms, and herds of cattle to drive home. Now and then someone picks a pocket, and someone with a coin magnet pulls the coins right out of them.',
-    danger: 'AI players do not kill you here, but some steal; mind the lightning',
-    multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
-    ...BIG,
-    games: { blooms: 5, mushrooms: 5, herds: 3, droves: 1, shootSpots: 4, ballFields: 4, crowns: 1, golf: 1 },
-    totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
-    storms: ['light', 'light', 'big'],
-    reviveDistance: 28,
-    duelWish: 0,
-    thieves: 0.35,
-    botsFight: false,
-    neutralShacks: NEUTRAL_KINDS,
-    botShacks: BOT_KINDS,
-    villages: true,
+    play: 'cooperative',
+    blurb: 'Spring: sunny grassland in blossom, with clear streams. Play together: keep-up, herding, and cattle to drive home; and flowers and pigeons for everyone.',
+    danger: 'Nothing takes what you have here',
+    games: { blooms: 5, mushrooms: 0, herds: 4, droves: 1, shootSpots: 4, ballFields: 5, crowns: 0, golf: 0 },
     townGap: PLANNED_TOWN_GAP,
-    // Three of each for 40 players, like the cobblers, and two markets: enough for three villages.
-    playersPer: { melee: 13, ranged: 13, fun: 20 },
     terrain: { hills: 0.6, boulders: 111, trees: 523, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {
+    ...ALL,
     id: 'average',
     name: 'Midland',
     title: 'Midland',
-    blurb: 'Desert cut by deep canyons, with green oases, and two roaming storm clouds, a small and a big one. Safe games that pay more, thieves with coin magnets, and the odd devil, angel and noble.',
+    play: 'mixed',
+    risk: 'mixed',
+    blurb: 'Autumn in the desert: golden oases, cut by deep canyons, and two roaming storm clouds, a small and a big one. Some of every game, thieves with coin magnets, and the odd devil, angel and noble.',
     danger: 'You can be robbed, and killed; mind the lightning',
-    multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
-    ...BIG,
+    multiplier: PAY.mixed,
     games: { blooms: 2, mushrooms: 8, herds: 3, shootSpots: 2, ballFields: 4, crowns: 6, golf: 1 },
     totems: { devil: 2, angel: 2, survival: 1, judge: 3 },
     storms: ['light', 'big'],
@@ -161,32 +200,28 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     duelWish: 0.35,
     thieves: 0.5,
     botsFight: true,
-    neutralShacks: NEUTRAL_KINDS,
-    botShacks: BOT_KINDS,
-    villages: true,
     // More shops than usual, for more than one village: about as many as still pay.
     playersPer: { boots: 10, melee: 10, ranged: 13, fun: 20 },
     terrain: USUAL_LAND,
     streams: 'canyon',
   },
   {
+    ...ALL,
     id: 'warzone',
     name: 'Frozen Hell',
     title: 'Frozen Hell',
-    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves and coin magnets everywhere, the odd nobles who tax everyone around, and now and then a curse that turns people into skeletons.',
+    play: 'competitive',
+    risk: 'dangerous',
+    blurb: 'Winter among volcanoes: snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves and coin magnets everywhere, the odd nobles who tax everyone around, and now and then a curse that turns people into skeletons.',
     danger: 'Expect to die, often',
-    multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
-    ...BIG,
-    games: { blooms: 2, mushrooms: 8, herds: 2, shootSpots: 2, ballFields: 2, crowns: 6, golf: 1 },
+    multiplier: PAY.dangerous,
+    games: { blooms: 2, mushrooms: 8, herds: 0, shootSpots: 2, ballFields: 0, crowns: 6, golf: 2 },
     totems: { devil: 5, angel: 0, survival: 2, judge: 2 },
     storms: ['big'],
     reviveDistance: 58,
     duelWish: 1,
     thieves: 1,
     botsFight: true,
-    neutralShacks: NEUTRAL_KINDS,
-    botShacks: BOT_KINDS,
-    villages: true,
     townGap: PLANNED_TOWN_GAP,
     war: true,
     cursed: true,
@@ -195,29 +230,153 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },
     streams: 'lava',
   },
+  {
+    ...ALL,
+    ...SAFE,
+    id: 'goldwood',
+    name: 'Goldwood',
+    title: 'Goldwood',
+    play: 'mixed',
+    blurb: 'Autumn: woods of gold and red, with streams between them. Some games to play together, like keep-up and herding, and some to win, like golf and mushrooms.',
+    danger: 'You can lose a game, but nothing you have',
+    games: { blooms: 4, mushrooms: 5, herds: 2, shootSpots: 3, ballFields: 3, crowns: 0, golf: 1 },
+    townGap: PLANNED_TOWN_GAP,
+    terrain: { hills: 0.7, boulders: 130, trees: 950, grove: 0.85, open: 0.08, blossom: 0.4, bridgeEvery: 40 },
+  },
+  {
+    ...ALL,
+    ...SAFE,
+    id: 'snowfields',
+    name: 'Snowfields',
+    title: 'Snowfields',
+    play: 'competitive',
+    blurb: 'Winter: bright snow and fir trees, with ice-blue streams. Everyone plays to win: three golf courses, and mushrooms that go to whoever is first.',
+    danger: 'You can lose a game, but nothing you have',
+    games: { blooms: 3, mushrooms: 10, herds: 0, shootSpots: 3, ballFields: 0, crowns: 0, golf: 3 },
+    townGap: PLANNED_TOWN_GAP,
+    terrain: { hills: 0.8, boulders: 150, trees: 650, grove: 0.7, open: 0.05, blossom: 0, bridgeEvery: 40 },
+  },
+  {
+    ...ALL,
+    ...STORMY,
+    id: 'oasis',
+    name: 'Blooming Desert',
+    title: 'Blooming Desert',
+    play: 'cooperative',
+    risk: 'mixed',
+    blurb: 'Spring in the desert: it rained, so the sand is full of flowers, between green oases and deep canyons. Play together, and fly kites together: three storms roam here, and big ones take a team to pull away from a town.',
+    danger: 'Players leave you alone, lightning does not: it kills, and burns shops',
+    multiplier: PAY.mixed,
+    games: { blooms: 4, mushrooms: 0, herds: 4, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
+    storms: ['light', 'light', 'big'],
+    reviveDistance: 40,
+    townGap: PLANNED_TOWN_GAP,
+    playersPer: { boots: 10, melee: 13, ranged: 13, fun: 20 },
+    terrain: { hills: 0.9, boulders: 200, trees: 850, grove: 0.9, open: 0.07, blossom: 0.9, bridgeEvery: 50 },
+    streams: 'canyon',
+  },
+  {
+    ...ALL,
+    id: 'frostcanyons',
+    name: 'Frost Canyons',
+    title: 'Frost Canyons',
+    play: 'competitive',
+    risk: 'mixed',
+    blurb: 'Winter in the desert: snow on red rock, cut by deep canyons. Golf and mushrooms to win, but thieves and coin magnets are after what you won, and sometimes a devil or a noble.',
+    danger: 'You will be robbed, and sometimes killed',
+    multiplier: PAY.mixed,
+    games: { blooms: 2, mushrooms: 10, herds: 0, shootSpots: 2, ballFields: 0, crowns: 8, golf: 2 },
+    totems: { devil: 2, angel: 1, survival: 1, judge: 3 },
+    storms: ['light'],
+    reviveDistance: 40,
+    duelWish: 0.7,
+    thieves: 0.8,
+    botsFight: true,
+    townGap: PLANNED_TOWN_GAP,
+    playersPer: { boots: 10, melee: 10, ranged: 13, fun: 20 },
+    terrain: { hills: 1.1, boulders: 330, trees: 850, grove: 0.85, open: 0.05, blossom: 0, bridgeEvery: 50 },
+    streams: 'canyon',
+  },
+  {
+    ...ALL,
+    ...STORMY,
+    id: 'jungle',
+    name: 'Fire Jungle',
+    title: 'Fire Jungle',
+    play: 'cooperative',
+    risk: 'dangerous',
+    blurb: 'Spring among volcanoes: lush jungle on black ground, cut by rivers of lava, with few bridges. The best pay for playing together, under five storms: nobody keeps a town standing here alone.',
+    danger: 'Players leave you alone, but lightning is never far: it kills, and burns shops',
+    multiplier: PAY.dangerous,
+    games: { blooms: 3, mushrooms: 0, herds: 4, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
+    storms: ['light', 'light', 'big', 'big', 'big'],
+    reviveDistance: 58,
+    townGap: PLANNED_TOWN_GAP,
+    playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
+    terrain: { hills: 1.2, boulders: 300, trees: 1700, grove: 0.95, open: 0.22, blossom: 0.5, bridgeEvery: 85 },
+    streams: 'lava',
+  },
+  {
+    ...ALL,
+    id: 'ashlands',
+    name: 'Ashlands',
+    title: 'Ashlands',
+    play: 'mixed',
+    risk: 'dangerous',
+    blurb: 'Autumn among volcanoes: scorched woods with leaves like embers, ash in the air, and rivers of lava. Angels against devils, nobles, thieves and storms; and good pay for playing together in between.',
+    danger: 'You can lose everything you carry, and your shop',
+    multiplier: PAY.dangerous,
+    games: { blooms: 2, mushrooms: 5, herds: 2, shootSpots: 2, ballFields: 3, crowns: 4, golf: 1 },
+    totems: { devil: 3, angel: 3, survival: 1, judge: 2 },
+    storms: ['light', 'big'],
+    reviveDistance: 58,
+    duelWish: 0.5,
+    thieves: 0.5,
+    botsFight: true,
+    townGap: PLANNED_TOWN_GAP,
+    playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
+    terrain: { hills: 1.25, boulders: 420, trees: 950, grove: 0.8, open: 0.09, blossom: 0.15, bridgeEvery: 85 },
+    streams: 'lava',
+  },
 ];
 
-const [START, AVERAGE, WARZONE] = ZONES;
+/** The two axes, as they lie in the full world: rows from north to south, and columns from west to east. */
+export const PLAYS: Play[] = ['competitive', 'mixed', 'cooperative'];
+export const RISKS: Risk[] = ['safe', 'mixed', 'dangerous'];
+
+/** What players read along the axes. */
+export const PLAY_NAMES: Record<Play, string> = { cooperative: 'Cooperative', mixed: 'Mixed', competitive: 'Competitive' };
+export const RISK_NAMES: Record<Risk, string> = { safe: 'Safe', mixed: 'Risky', dangerous: 'Dangerous' };
+
+/** The nine zones as they lie in the full world, row by row from the north-west. */
+export const GRID: (Zone & { id: ZoneId })[] = PLAYS.flatMap((play) => RISKS.map((risk) => ZONES.find((z) => z.play === play && z.risk === risk)!));
+
+/** Players in each square of the full world, humans and AI together. */
+const FULL_WORLD_PLAYERS = 20;
+
+const MIDDLE = ZONES.find((z) => z.id === 'average')!;
 
 /**
- * All three zones in one world: three squares of 500 x 500 m side by side, one long island of 1500 m east-west and 500 m north-south. From
- * west to east: start, average, warzone. So it gets more dangerous the further east you go. Each square is the same as
- * that zone's own game: as big, with the same land, games and number of players, and with bots that favor it and stay there.
+ * All nine zones in one world: three by three squares of 500 x 500 m, one big island of 1500 x 1500 m. The further east you go the more dangerous it gets,
+ * and the further north the more competitive: from the Meadows in the south-west to Frozen Hell in the north-east. Each square is the
+ * same as that zone's own game: as big, with the same land and games, and with bots that favor it and stay there.
  */
 export const MIXED: Zone & { id: 'mixed' } = {
-  ...AVERAGE,
+  ...MIDDLE,
   id: 'mixed',
-  name: 'Mixed',
-  title: 'Mixed world',
-  blurb: 'All three zones side by side, without borders: the Meadows in the west, then desert and canyons, and Frozen Hell in the east.',
-  danger: 'Safe in the Meadows, deadly at the far side',
+  name: 'Full world',
+  title: 'Full world',
+  blurb: 'All nine zones in one square, without borders. Go east for more danger, and north for more competition: from spring in the south to winter in the north, and from streams in the west to lava in the east.',
+  danger: 'You start in the Meadows, where nothing takes what you have',
   games: {},
   totems: {},
   neutralShacks: [],
-  strips: [START, AVERAGE, WARZONE],
+  // (Not 60 each, as in their own games: one browser has to play all the bots. See balanceGuide.md.)
+  strips: GRID.map((z) => ({ ...z, players: FULL_WORLD_PLAYERS })),
+  columns: RISKS.length,
 };
 
-/** The worlds to choose from on the start screen: each zone on its own, and the mixed world. */
+/** The worlds to choose from on the start screen: each zone on its own, and the full world. */
 export const WORLDS: (Zone & { id: WorldId })[] = [...ZONES, MIXED];
 
 export const isZoneId = (x: unknown): x is ZoneId => ZONES.some((z) => z.id === x);
