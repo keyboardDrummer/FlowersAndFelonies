@@ -461,12 +461,12 @@ export const PREFERENCE = {
   // Gathering flowers is quiet work: hermits like it most.
   hunt: { peaceful: { solo: 6.7, team: 4.9 }, aggressive: 4.5 },
   // A pigeon shoot is about aim, which the aggressive like a little more.
-  shoot: { peaceful: 0.6, aggressive: 0.65 },
+  shoot: { peaceful: 0.25, aggressive: 0.27 },
   // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
   // (It leaves so little that training all but wrote it off.)
   crown: { peaceful: { solo: 0.04, team: 0.03 }, aggressive: { solo: 0.04, team: 0.035 } },
   // Golf is a race that takes a good aim, and everyone plays for themselves in company.
-  golf: { peaceful: 0.6, aggressive: 0.7 },
+  golf: { peaceful: 0.2, aggressive: 0.22 },
   // Keep-up is team play.
   ball: { solo: 0.65, team: 1.3 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.

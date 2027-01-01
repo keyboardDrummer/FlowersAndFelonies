@@ -10,6 +10,8 @@
  * Usage: npm run train:bots [-- zones, comma separated]   (default: all nine; one set of likings for all of them)
  *   ROUNDS=6; GAMES=5: games a zone in each round; TEST=3: test maps a zone; JOBS=8: games at a time; SEED=1000: the first map
  *   FROM='{"ball":1.5}': start from these multipliers; with ROUNDS=0 it only tests them
+ *   PAY=shoot,golf: does not train, but tells how many times as much these games should pay for bots to like them just as they do now
+ *     (with FROM: as much as that says). Set how much they should be played with the likings, get the pay, change it, and train to check.
  * Coins count after what others take, and without what is spent.
  */
 import { fork } from 'node:child_process';
@@ -23,6 +25,8 @@ const WARMUP = 60;
 const SPREAD = 0.5; // How far off the likings of each bot are (standard deviation of their logarithm).
 const STEP = 6; // How far a round moves: this times the slope, in standard deviations of income.
 const MAX_STEP = 0.6;
+/** What pays in which game: the functions of the sim in which its coins change hands. */
+const SOURCES = { hunt: ['completePick'], shoot: ['hitPigeon'], golf: ['finishBall'], ball: ['catchBall'], crown: ['stepCrowns', 'takeCrown'] };
 const self = fileURLToPath(import.meta.url);
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
@@ -47,13 +51,30 @@ function play({ AIDirector, botType, playersIn, populate, PREFERENCE, Sim, World
     const trained = half === undefined || i % 2 === half;
     const off = keys.map(() => (half === undefined ? normal(random) : 0));
     if (trained) b.likes = Object.fromEntries(keys.map((k, j) => [k, scaled(PREFERENCE[k], Math.exp(theta[j] + SPREAD * off[j]))]));
-    out.set(b.player.id, { type: botType(b.personality), trained, off, coins: 0, time: {}, earned: {} });
+    out.set(b.player.id, { type: botType(b.personality), trained, off, coins: 0, time: {}, earned: {}, from: {} });
   });
   let on = false;
+  let source = 'other';
+  for (const [game, names] of Object.entries(SOURCES)) {
+    for (const name of names) {
+      if (typeof sim[name] !== 'function') throw new Error(`the sim has no ${name} (see SOURCES)`);
+      const f = sim[name].bind(sim);
+      sim[name] = (...a) => {
+        const was = source;
+        source = game;
+        try {
+          return f(...a);
+        } finally {
+          source = was;
+        }
+      };
+    }
+  }
   const earn = (p, coins) => {
     const o = out.get(p.id);
     if (!on || !o) return;
     o.coins += coins;
+    o.from[source] = (o.from[source] ?? 0) + (coins * 60) / seconds;
     const m = doing(ai.brainFor(p.id));
     o.earned[m] = (o.earned[m] ?? 0) + coins;
   };
@@ -144,6 +165,13 @@ async function main() {
     for (const k of Object.keys(from)) if (!keys.includes(k)) throw new Error(`no such game: ${k} (there are ${keys.join(', ')})`);
     let theta = keys.map((k) => Math.log(from[k] ?? 1));
     const show = (t) => keys.map((k, i) => `${k} ${Math.exp(t[i]).toFixed(2)}`).join(', ');
+    if (process.env.PAY) {
+      const pays = process.env.PAY.split(',');
+      for (const k of pays) if (!SOURCES[k]) throw new Error(`cannot tell what ${k} pays (see SOURCES)`);
+      const played = await run(zones.flatMap((zone, z) => Array.from({ length: games * Math.max(1, rounds) }, (_, i) => ({ zone, seed: first + z * 1000 + i, theta, seconds: 240 }))));
+      showPay(played, keys, pays, zones);
+      return;
+    }
     // The result is the average of the second half of the rounds: each one wanders a little by chance.
     const late = [];
     for (let round = 0; round < rounds; round++) {
@@ -191,4 +219,60 @@ function slopesOf(bots, size) {
   const rest = bots.map((b) => b.coins - mean(types.get(b.type).map((q) => q.coins)));
   const sd = Math.sqrt(mean(rest.map((x) => x * x)));
   return { n: bots.length, income: mean(bots.map((b) => b.coins)), slope: Array.from({ length: size }, (_, i) => mean(bots.map((b, j) => (b.off[i] * rest[j]) / sd))) };
+}
+
+/**
+ * For which pay nobody gains by liking these games more or less than they do: with income = the sum of what each game pays, that is
+ * where the slopes of income along their likings are 0. They are linear in the pay, as long as bots play the same way for it.
+ */
+function showPay(played, keys, pays, zones) {
+  const games = played.map((g) => ({ zone: g.zone, bots: g.bots }));
+  const solve = (sample) => {
+    // (Each zone counts alike: in shares of what bots earn there.)
+    const slope = (k, what) =>
+      mean(
+        zones.map((zone) => {
+          const bots = sample.filter((g) => g.zone === zone).flatMap((g) => g.bots);
+          if (!bots.length) return 0;
+          const types = Map.groupBy(bots, (b) => b.type);
+          const avg = new Map([...types].map(([t, list]) => [t, mean(list.map(what))]));
+          return mean(bots.map((b) => b.off[keys.indexOf(k)] * (what(b) - avg.get(b.type)))) / mean(bots.map((b) => b.coins));
+        }),
+      );
+    const m = pays.map((k) => [...pays.map((g) => slope(k, (b) => b.from[g] ?? 0)), -slope(k, (b) => b.coins - pays.reduce((a, g) => a + (b.from[g] ?? 0), 0))]);
+    return { own: pays.map((_, i) => m[i][i]), rest: m.map((row) => row.at(-1)), times: gauss(m.map((row) => [...row])) };
+  };
+  const best = solve(games);
+  // How far off it may be: the same with games drawn at random from these, over and over.
+  const random = dice(7);
+  const again = Array.from({ length: 300 }, () => solve(zones.flatMap((zone) => {
+    const mine = games.filter((g) => g.zone === zone);
+    return mine.map(() => mine[Math.floor(random() * mine.length)]);
+  })));
+  const at = (list, q) => list.sort((a, b) => a - b)[Math.floor(q * list.length)];
+  for (const zone of zones) {
+    const bots = games.filter((g) => g.zone === zone).flatMap((g) => g.bots);
+    const all = bots.reduce((a, b) => a + Object.values(b.time).reduce((x, y) => x + y, 0), 0);
+    console.log(`${zone}: ${mean(bots.map((b) => b.coins)).toFixed(0)} coins a minute; time on ${[...new Set(['hunt', 'ball', ...pays])].map((k) => `${k} ${((100 * bots.reduce((a, b) => a + (b.time[k] ?? 0), 0)) / all).toFixed(1)}%`).join(', ')}`);
+  }
+  pays.forEach((k, i) => {
+    const times = again.map((a) => a.times[i]);
+    const own = again.map((a) => a.own[i]);
+    console.log(`${k} should pay × ${best.times[i].toFixed(2)} (80% between ${at(times, 0.1).toFixed(2)} and ${at(times, 0.9).toFixed(2)}); liking it more brings in ${(100 * best.own[i]).toFixed(1)}% there (80% between ${(100 * at(own, 0.1)).toFixed(1)} and ${(100 * at(own, 0.9)).toFixed(1)}), and costs ${(100 * best.rest[i]).toFixed(1)}% elsewhere`);
+  });
+}
+
+/** Solves linear equations: each row has its factors, and then what they should add up to. */
+function gauss(m) {
+  const n = m.length;
+  for (let i = 0; i < n; i++) {
+    const pivot = m.reduce((b, row, j) => (j >= i && Math.abs(row[i]) > Math.abs(m[b][i]) ? j : b), i);
+    [m[i], m[pivot]] = [m[pivot], m[i]];
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const f = m[j][i] / m[i][i];
+      for (let k = i; k <= n; k++) m[j][k] -= f * m[i][k];
+    }
+  }
+  return m.map((row, i) => row[n] / row[i]);
 }
