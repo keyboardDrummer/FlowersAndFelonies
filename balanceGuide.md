@@ -447,7 +447,7 @@ The same for each game (proposed, 2027-01-01). An empty cell is a game that is n
 | Fighting wolves |  | 40 | 50 |  | 10 | 18 |  |  |  |
 | Devil quests |  |  |  |  | 8 | 9 |  | 14 | 20 |
 | Angel quests |  |  |  |  | 7 | 9 |  | 7 |  |
-| Nobility and gangs |  |  |  |  | 6 | 4 |  | 8 | 13 |
+| Nobles and their hunters |  |  |  |  | 6 | 4 |  | 8 | 13 |
 | Guarding, defending a village |  |  |  |  | 2 | 3 |  | 1 | 6 |
 | Revenge, kill contracts |  |  |  |  | 3 | 2 |  | 4 | 5 |
 | Duels |  |  |  |  | 2 | 2 |  | 3 | 3 |
@@ -457,7 +457,7 @@ The same for each game (proposed, 2027-01-01). An empty cell is a game that is n
 
 What is behind it:
 
-- In Frozen Hell devils (with guarding and defending) take twice the time of nobles and gangs, and the bone curse at most 1%: both decided.
+- In Frozen Hell devils (with guarding and defending) take twice the time of nobles and their hunters, and the bone curse at most 1%: both decided.
 - Telekleptomania is small. Its magnet stays where it is (decided, 2027-01-01), and stealing three times as much did not make bots like it.
 - The Ashlands are about angels against devils, so those are the biggest games there after the wolves.
 - Flowers and pigeons both lean to cooperative, flowers the most. So the cooperative zones have more flowers than pigeons, and the competitive ones more pigeons than flowers.
@@ -480,7 +480,7 @@ The scores of the games:
 | Guarding, defending a village | 6 | 8 | Protecting people by fighting others |
 | Robbing crates | 9 | 8 | You take goods by force |
 | Angel quest | 6 | 9 | Protecting people by fighting devils |
-| Nobility, gangs, law | 8 | 9 | Often in groups, against others |
+| Nobles, their hunters, law | 8 | 9 | Often in groups, against others |
 | Revenge, kill contracts | 9 | 9 | One against one |
 | Devil quest | 9 | 10 | Killing for coins, often in a pack |
 | Duel | 10 | 10 | The winner takes from the loser |

@@ -23,7 +23,7 @@ const GAMES = [
   ['Guarding, defending a village', 6, 8, 'l', 'Protecting people by fighting others'],
   ['Robbing crates', 9, 8, 'r', 'You take goods by force'],
   ['Angel quest', 6, 9, 'l', 'Protecting people by fighting devils'],
-  ['Nobility, gangs, law', 8, 9, 'u', 'Often in groups, against others'],
+  ['Nobles, their hunters, law', 8, 9, 'u', 'Often in groups, against others'],
   ['Revenge, kill contracts', 9, 9, 'r', 'One against one'],
   ['Devil quest', 9, 10, 'l', 'Killing for coins, often in a pack'],
   ['Duel', 10, 10, 'r', 'The winner takes from the loser'],
@@ -51,12 +51,12 @@ const TIME = [
   ['Fighting wolves', 'Fighting wolves', 'Dangerous', 'Cooperative', [0, 40, 50, 0, 10, 18, 0, 0, 0]],
   ['Devil quests', 'Devil quest', 'Dangerous', 'Competitive', [0, 0, 0, 0, 8, 9, 0, 14, 20]],
   ['Angel quests', 'Angel quest', 'Dangerous', 'Competitive', [0, 0, 0, 0, 7, 9, 0, 7, 0]],
-  ['Nobility and gangs', 'Nobility', 'Dangerous', 'Competitive', [0, 0, 0, 0, 6, 4, 0, 8, 13]],
+  ['Nobles and their hunters', 'Nobles', 'Dangerous', 'Competitive', [0, 0, 0, 0, 6, 4, 0, 8, 13]],
   ['Guarding, defending a village', 'Guarding', 'Dangerous', 'Competitive', [0, 0, 0, 0, 2, 3, 0, 1, 6]],
   ['Revenge, kill contracts', 'Revenge', 'Dangerous', 'Competitive', [0, 0, 0, 0, 3, 2, 0, 4, 5]],
   ['Duels', 'Duel', 'Dangerous', 'Competitive', [0, 0, 0, 0, 2, 2, 0, 3, 3]],
   ['Robbing crates', 'Robbing', 'Dangerous', 'Competitive', [0, 0, 0, 0, 1, 2, 0, 2, 2]],
-  ['Law', 'Nobility', 'Dangerous', 'Competitive', [0, 0, 0, 0, 1, 1, 0, 1, 1]],
+  ['Law', 'Nobles', 'Dangerous', 'Competitive', [0, 0, 0, 0, 1, 1, 0, 1, 1]],
 ];
 /** The two ways to divide the time: each part with its color, and that of the text on it. */
 const SPLITS = [
