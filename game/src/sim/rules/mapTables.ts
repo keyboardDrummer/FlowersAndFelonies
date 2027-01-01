@@ -1,5 +1,5 @@
 /**
- * Map tables: whoever stands at one can pay to see the whole map on it, for as long as they stay. The owner sets the
+ * Map tables: whoever stands at one can pay to see the big map (one zone wide) on it, for as long as they stay. The owner sets the
  * price, and gets all of it (the numbers are in ../../buildings/mapTable.ts).
  */
 import { dist } from '../math';

@@ -135,7 +135,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'crystal',
     label: 'Map table',
-    help: 'Your own map table on one side and someone else\'s on the other. Press E at one: pay for a look at the whole map, or set the price of your own. Build more with Z, then -. Its owner gets the whole price. In debug mode (K), holding Tab shows a map of everything.',
+    help: 'Your own map table on one side and someone else\'s on the other. Press E at one: pay for a look at the map, or set the price of your own. Build more with Z, then -. Its owner gets the whole price. In debug mode (K), holding Tab shows a map of everything.',
   },
   {
     id: 'decor',

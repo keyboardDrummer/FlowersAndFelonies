@@ -9,7 +9,7 @@ const price = (coins: number) => (coins ? `◉&nbsp;${coins}` : 'free');
 
 /** What the prompt says at a map table. */
 export const mapTablePrompt = (sim: Sim, s: Shack, me: Player) =>
-  `<kbd>E</kbd>: see the whole map on ${s.owner === me.id ? 'your' : 'the'} map table <small>(${price(s.owner === me.id ? feeOf(s) : sim.mapCost(me, s))})</small>`;
+  `<kbd>E</kbd>: see the map on ${s.owner === me.id ? 'your' : 'the'} map table <small>(${price(s.owner === me.id ? feeOf(s) : sim.mapCost(me, s))})</small>`;
 
 /**
  * A map table: E at one opens this window, where you pay for a look, or set the price if it is yours. The map itself is
@@ -74,7 +74,7 @@ export class MapTablePanel {
     const step = (by: number) => `<button data-fee="${cleanFee(fee + by)}"${cleanFee(fee + by) === fee ? ' disabled' : ''}>${by < 0 ? '−' : '+'} ${Math.abs(by)}</button>`;
     const html =
       `<div class="head"><h2>${own ? 'Your map table' : s.owner < 0 ? 'An old map table' : `${escapeHtml(s.ownerName)}'s map table`}</h2>${purseHtml(sim, me, 'fees')}</div>` +
-      '<p>It shows you the whole map, for as long as you stand here, and the players and games that a watchtower of this town spotted.</p>' +
+      '<p>It shows you the land around, as much as a whole zone, for as long as you stand here, and the players and games that a watchtower of this town spotted.</p>' +
       `<div class="row"><button data-look="${cost}" class="buy"${!sim.canPay(me, cost, 'fees') ? ' disabled' : ''}>Look at it · ${price(cost)}</button></div>` +
       (own
         ? `<p>Others paid you <b>◉ ${s.earned}</b> so far. They pay for a look: <b>${price(fee)}</b></p><div class="row">${[-10, -1, 1, 10].map(step).join('')}</div>` +
