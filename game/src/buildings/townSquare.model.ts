@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pavingMesh } from '../render/roads';
-import { TOWER_HEIGHT, TOWN_REACH } from './townSquare';
+import { TOWER_HEIGHT, TOWN_PAVED, TOWN_REACH } from './townSquare';
 import {
   BuildingModel,
   DARK,
@@ -12,8 +12,6 @@ import {
 } from './modelKit';
 import { roadNodeModel } from './waypoint.model';
 
-/** The paving reaches this far from the middle, around the foot of the tower. */
-const PAVED = 3.4;
 const CREAM = 0xfff3df;
 const BOARD_W = 512;
 const BOARD_H = 128;
@@ -97,7 +95,7 @@ export const townSquareModel: BuildingModel = {
   base: () => new THREE.BoxGeometry(1, 1.4, 1),
   signY: TOWER_HEIGHT - 0.55,
   loose: ['board'],
-  ground: (w, at) => pavingMesh(w, at, false, PAVED),
+  ground: (w, at) => pavingMesh(w, at, false, TOWN_PAVED),
   // It also shows which shops will be in the town: a ring a little above the ground.
   preview(arrow) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(TOWN_REACH - 0.15, TOWN_REACH, 64));

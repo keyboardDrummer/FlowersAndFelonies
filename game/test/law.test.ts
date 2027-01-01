@@ -22,13 +22,14 @@ function press(sim: Sim, p: Player) {
 }
 const lawTotems = (sim: Sim) => sim.totems.filter((t) => t.kind === 'law');
 
-/** Bea killed Ann, on no quest (or on this one), and Ann comes back at a revival totem, or at another kind. Cy stands by. */
-function setup(kind: Totem['kind'] = 'revive', quest: Player['quest'] = null) {
+/** Bea killed Ann, each on no quest (or on this one), and Ann comes back at a revival totem, or at another kind. Cy stands by. */
+function setup(kind: Totem['kind'] = 'revive', quest: Player['quest'] = null, victimQuest: Player['quest'] = null) {
   const sim = new Sim(world, 5, { storms: [] });
   const join = (name: string, x: number) => sim.addPlayer({ name, color: 0, skills, isHuman: true, pos: add(world.spawnPoint, v(x, 0)) });
   const [ann, bea, cy] = [join('Ann', 0), join('Bea', 60), join('Cy', -60)];
   for (const p of [ann, bea, cy]) p.coins = 1000;
   bea.quest = quest;
+  ann.quest = victimQuest;
   sim.kill(ann, bea, 'sword', 'sword');
   const t = sim.totems.find((x) => x.kind === kind)!;
   t.pos = add(ann.pos, v(1.5, 0));
@@ -53,11 +54,12 @@ describe('a law totem', () => {
     expect(ann.quest).toBeNull();
   });
 
-  it('is not there after revenge, nor for the victim of a devil', () => {
+  it('is not there after revenge, nor for the victim of a devil, nor for a devil an angel killed', () => {
     const avenged = setup('judge');
     expect(avenged.ann.quest?.kind).toBe('revenge');
     expect(lawTotems(avenged.sim)).toEqual([]);
     expect(lawTotems(setup('revive', { kind: 'devil', until: Infinity, count: 0 }).sim)).toEqual([]);
+    expect(lawTotems(setup('revive', { kind: 'angel', until: Infinity, count: 0 }, { kind: 'devil', until: Infinity, count: 0 }).sim)).toEqual([]);
   });
 
   it('sends the first who takes it after the killer, armed, and the killer is warned', () => {

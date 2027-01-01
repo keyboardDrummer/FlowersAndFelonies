@@ -79,7 +79,7 @@ Whatever a player gets for beating another player comes out of the loser's pocke
 
 - **A devil steals.** Each kill takes part of the victim's coins, twice what a pickpocket would take. That makes the rich worth hunting and leaves newcomers alone.
 - **An angel, an avenger, a duelist and whoever hunts nobles** also take coins from the one they beat. A noble loses twice what the taxes brought them (decided), so that dying costs more than it won.
-- **No revenge on a devil.** Killing is what the quest is about, and with revenge a devil had many of its victims after it. Revenge is for the other kills.
+- **No revenge on a devil.** Killing is what the quest is about, and with revenge a devil had many of its victims after it. A devil gets none on the angel who killed it either: that is what the angel's quest is about. Revenge is for the other kills.
 - **The law.** A revenge that the victim leaves is there for others to take, at a law totem where the victim came back: someone else can be the police. It pays the same, out of the killer's pocket.
 - **Raids are not scheduled.** They come from devil totems that take a group: its members gain nothing by killing each other or wrecking each other's buildings, so they do it to others, together.
 - New coins come only from work: games, or the part of a game, that is not about beating someone. So the hunters, thieves and nobles live off the players of safe games: with too many hunters, there is little left to steal.

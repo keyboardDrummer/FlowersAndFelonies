@@ -35,6 +35,7 @@ import {
   isShackKind,
   isShop,
   isWaypoint,
+  ROCK_COMES_BACK,
   seenByGhosts,
   Shack,
   SHACK_GAP,
@@ -181,6 +182,7 @@ export class ShackRules extends OnSim {
     if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2 + extra)) return 'too close to a totem';
     const clear = BUILD_CLEAR + extra;
     if (w.obstaclesNear(c, clear).length > 0) return 'something is in the way';
+    if (w.obstaclesNear(c, clear, true).length > 0) return ROCK_COMES_BACK;
     if (this.players.some((q) => q !== p && !q.ghost && dist(q.pos, c) < shackRadius(what) + PLAYER_RADIUS)) return 'someone is in the way';
     let lo = w.groundAt(c);
     let hi = lo;

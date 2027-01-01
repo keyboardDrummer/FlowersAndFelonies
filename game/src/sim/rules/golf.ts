@@ -388,7 +388,7 @@ export class GolfRules extends OnSim {
   /** Whether a tee or a flag can stand here: dry, flat and open ground, away from other things to do. */
   private golfGround(this: Sim, p: Vec2): boolean {
     const w = this.world;
-    if (w.streamDistAt(p) < STREAM_HALF_WIDTH + 6 || w.obstaclesNear(p, 3.5).length || w.bushesNear(p, 2.5).length) return false;
+    if (w.streamDistAt(p) < STREAM_HALF_WIDTH + 6 || w.obstaclesNear(p, 3.5, true).length || w.bushesNear(p, 2.5, true).length) return false;
     const h = w.terrainAt(p.x, p.z);
     for (let k = 0; k < 8; k++) {
       const q = add(p, scale(fromHeading((k * Math.PI) / 4), 3));

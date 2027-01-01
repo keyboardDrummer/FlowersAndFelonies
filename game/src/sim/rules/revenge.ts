@@ -17,7 +17,7 @@ import type { Player } from './types';
  * with a revenge quest on its killer, who is the only one it earns for. Sixth sense
  * (Q) then points to the killer for a while. Killing them pays a big reward, and
  * nobody gets revenge for a revenge kill, nor on a devil: hunting players is what their quest is about, and they would soon have all
- * their victims after them.
+ * their victims after them. A devil gets none on the angel who killed it either: stopping devils is what an angel's quest is about.
  * Judge totems belong to the ghost world: only ghosts see them, they are fewer than
  * devil totems (see TOTEM_COUNTS), and they have no charges: they never run out or move.
  */

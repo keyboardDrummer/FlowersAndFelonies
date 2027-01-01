@@ -654,7 +654,7 @@ export class WorldView {
   private flowerParts = buildFlowerParts();
   private trampledMat = new THREE.MeshLambertMaterial({ color: 0x6b5b3a });
   /** Tree crowns and boulders as spheres, so the camera can avoid ending up behind one. */
-  private occluders: { c: THREE.Vector3; r: number }[] = [];
+  private occluders: { c: THREE.Vector3; r: number; of?: Vec2 }[] = [];
   private landscape = new THREE.Group();
   private readonly decor: DecorView;
   private readonly walls: WallView;
@@ -765,20 +765,25 @@ export class WorldView {
     const leafColors: number[] = [];
     /** Things all of one shape (in a desert another, if given) and, in each zone, of one colour; with snow on them where there is snow. */
     const scatter = (geo: THREE.BufferGeometry, all: THREE.Matrix4[], things: { pos: Vec2 }[], pick: (l: ZoneLook, i: number) => number, inDesert = geo) => {
-      const bare = [geo, inDesert].map((shape) => ({ shape, at: [] as THREE.Matrix4[], colors: [] as number[] }));
+      const bare = [geo, inDesert].map((shape) => ({ shape, at: [] as THREE.Matrix4[], colors: [] as number[], of: [] as Vec2[] }));
       // (Under the snow each zone has its own colour: a shape for each.)
-      const snowed = new Map<ZoneLook, THREE.Matrix4[]>();
+      const snowed = new Map<ZoneLook, { at: THREE.Matrix4[]; of: Vec2[] }>();
       all.forEach((m, i) => {
         const l = w.mixed ? lookAt(things[i].pos) : look;
-        if (l.snow) snowed.get(l)?.push(m) ?? snowed.set(l, [m]);
-        else {
+        if (l.snow) {
+          const to = snowed.get(l) ?? { at: [], of: [] };
+          snowed.set(l, to);
+          to.at.push(m);
+          to.of.push(things[i].pos);
+        } else {
           const to = bare[l.desert ? 1 : 0];
           to.at.push(m);
           to.colors.push(pick(l, i));
+          to.of.push(things[i].pos);
         }
       });
-      for (const { shape, at, colors } of bare) if (at.length) land.add(...instanced(shape, lambert(0xffffff, true), at, true, undefined, colors));
-      for (const [l, at] of snowed) land.add(...instanced(snowCapped(geo, pick(l, 0)), snowy(), at, true, l.snow));
+      for (const { shape, at, colors, of } of bare) if (at.length) land.add(...instanced(shape, shape.hasAttribute('color') ? shaded(THREE.DoubleSide) : lambert(0xffffff, true), at, true, undefined, colors, of));
+      for (const [l, { at, of }] of snowed) land.add(...instanced(snowCapped(geo, pick(l, 0)), shaded(), at, true, l.snow, undefined, of));
     };
 
     // Trees: blossom trees in the open, dark green ones in groves.
@@ -816,12 +821,12 @@ export class WorldView {
     const crownGeo = new THREE.IcosahedronGeometry(1, 1);
     if (blossomCrowns.length) land.add(...instanced(crownGeo, lambert(0xffffff, true), blossomCrowns, true, look.blossom, w.mixed ? blossomColors : undefined));
     if (leafCrowns.length) land.add(...instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves, w.mixed ? leafColors : undefined));
-    for (const [l, at] of snowCrowns) land.add(...instanced(snowCapped(crownGeo, l.leaves[0]), snowy(), at, true, l.snow));
+    for (const [l, at] of snowCrowns) land.add(...instanced(snowCapped(crownGeo, l.leaves[0]), shaded(), at, true, l.snow));
 
     // Boulders.
     const boulders = w.boulders.map((b) => {
       const y = w.terrainAt(b.pos.x, b.pos.z);
-      this.occluders.push({ c: new THREE.Vector3(b.pos.x, y + b.height * 0.4, b.pos.z), r: b.radius * 0.9 });
+      this.occluders.push({ c: new THREE.Vector3(b.pos.x, y + b.height * 0.4, b.pos.z), r: b.radius * 0.9, of: b.pos });
       return compose(b.pos.x, y + b.height * 0.25, b.pos.z, rot(), b.radius, b.height, b.radius);
     });
     scatter(new THREE.DodecahedronGeometry(1, 0), boulders, w.boulders, (l) => l.boulder);
@@ -925,6 +930,7 @@ export class WorldView {
   private buildCrystals(w: World, land: THREE.Group, color: number) {
     const rng = new Rng(43);
     const crystals: THREE.Matrix4[] = [];
+    const of: Vec2[] = [];
     for (const b of w.boulders) {
       if (b.radius < 1.1) continue;
       if (w.mixed && lookOf(w.zoneAt(b.pos)).crystals === undefined) continue;
@@ -936,12 +942,13 @@ export class WorldView {
         const h = rng.range(1.4, 3.6);
         const r = h * rng.range(0.1, 0.15);
         crystals.push(compose(b.pos.x + Math.sin(a) * b.radius * 0.7, y + h * 0.4, b.pos.z + Math.cos(a) * b.radius * 0.7, q, r, h, r));
+        of.push(b.pos);
       }
     }
     // A six-sided column that ends in a point.
     const shape = [[0.75, -0.5], [1, 0.15], [0, 0.5]].map(([x, h]) => new THREE.Vector2(x, h));
     const mat = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.3, specular: 0xffffff, shininess: 60, flatShading: true });
-    land.add(...instanced(new THREE.LatheGeometry(shape, 6), mat, crystals, true));
+    land.add(...instanced(new THREE.LatheGeometry(shape, 6), mat, crystals, true, undefined, undefined, of));
   }
 
   /** Puffy clouds high over the land. */
@@ -2526,7 +2533,8 @@ export class WorldView {
     const L = offset.length();
     const dir = offset.clone().normalize();
     let t = 1;
-    for (const { c, r } of this.occluders) {
+    for (const { c, r, of } of this.occluders) {
+      if (of && this.sim.world.cleared.has(of)) continue;
       // Tree crowns and boulders are stored once: use the copy nearest the player.
       const ox = c.x - target.x;
       const oz = c.z - target.z;
@@ -2663,7 +2671,8 @@ export class WorldView {
     const len = d.length();
     if (len < 1e-3) return false;
     d.divideScalar(len);
-    for (const { c, r } of this.occluders) {
+    for (const { c, r, of } of this.occluders) {
+      if (of && this.sim.world.cleared.has(of)) continue;
       const ox = c.x - from.x;
       const oz = c.z - from.z;
       if (Math.abs(ox) > len + r || Math.abs(oz) > len + r) continue;
@@ -3410,11 +3419,37 @@ export class WorldView {
   private readonly roadViews = new Map<string, { mesh: THREE.Mesh; at: Vec2 }>();
   private roadsDrawn = -1;
 
+  /** Leaves out the boulders and bushes that roads cleared, with all that is on them, and shows the others. */
+  private drawCleared() {
+    const { cleared } = this.sim.world;
+    const none = new THREE.Matrix4().makeScale(0, 0, 0);
+    const m = new THREE.Matrix4();
+    for (const mesh of this.landscape.children) {
+      const of = mesh.userData.of as Vec2[] | undefined;
+      if (!of || !(mesh instanceof THREE.InstancedMesh)) continue;
+      const gone = (mesh.userData.gone ??= new Map()) as Map<number, THREE.Matrix4>;
+      of.forEach((pos, i) => {
+        const was = gone.get(i);
+        if (cleared.has(pos) === !!was) return;
+        if (was) {
+          mesh.setMatrixAt(i, was);
+          gone.delete(i);
+        } else {
+          mesh.getMatrixAt(i, m);
+          gone.set(i, m.clone());
+          mesh.setMatrixAt(i, none);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    }
+  }
+
   /** Draws the roads: like the waypoints, ghosts do not see them. */
   private drawRoads(me: Player) {
     const { roads } = this.sim;
     if (roads.version !== this.roadsDrawn) {
       this.roadsDrawn = roads.version;
+      this.drawCleared();
       const live = new Set<string>();
       const show = (id: string, at: Vec2, make: () => THREE.Mesh) => {
         live.add(id);
@@ -3660,8 +3695,8 @@ function lambert(color: number, flat = false) {
   return new THREE.MeshLambertMaterial({ color, flatShading: flat });
 }
 
-/** For what snow lies on: its colours are in the geometry (see snowCapped). */
-const snowy = () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+/** For shapes with colours of their own in the geometry: with snow on them (see snowCapped), or darker in places. */
+const shaded = (side: THREE.Side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side });
 
 /** A copy of a shape with each face that looks up white, for the snow on it, and the others in this colour. */
 function snowCapped(shape: THREE.BufferGeometry, under: number): THREE.BufferGeometry {
@@ -3682,7 +3717,8 @@ function compose(x: number, y: number, z: number, q: THREE.Quaternion, sx: numbe
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
 }
 
-function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, matrices: THREE.Matrix4[], shadows: boolean, colors?: number[], each?: number[]): THREE.InstancedMesh[] {
+/** `of`: the boulder or bush (its `pos`) that each belongs to, which a road can clear (see drawCleared). */
+function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, matrices: THREE.Matrix4[], shadows: boolean, colors?: number[], each?: number[], of?: Vec2[]): THREE.InstancedMesh[] {
   const c = new THREE.Color();
   // In groups by place, so that only those in view are drawn.
   return byPlace(matrices).map((group) => {
@@ -3693,6 +3729,7 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, matrices: THR
       if (each) mesh.setColorAt(k, c.set(each[i]));
       else if (colors) mesh.setColorAt(k, c.set(colors[(i * 7 + (i >> 2)) % colors.length]));
     });
+    if (of) mesh.userData.of = group.map((i) => of[i]);
     mesh.castShadow = shadows;
     mesh.receiveShadow = true;
     mesh.instanceMatrix.needsUpdate = true;
