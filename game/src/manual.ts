@@ -876,6 +876,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         for ${REVENGE_COMPASS_SECONDS} s.</li>
         <li>Killing your killer takes up to <b>${REVENGE_REWARD}</b> coins from them. Nobody else counts.</li>
         <li>There is <b>no revenge on a devil</b>: killing players is what their quest is about. (You can still offer a reward for one, see <i>Contracts</i>.)</li>
+        <li>A devil gets <b>no revenge on the angel</b> who killed it: stopping devils is what an angel's quest is about.</li>
         <li>Your killer is warned the moment you swear it, and sees how long your revenge has left, but not where you are.</li>
         <li>Your killer cannot take revenge back for that kill.</li>
         <li>The chance is gone once you come back to life at a revival totem, or your killer leaves the game.</li>
@@ -898,7 +899,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Only ghosts see them. Each one moves elsewhere after use.</li>
         <li>Players build revival totems too: see <i>Revival totems of players</i>, under <i>Shacks</i>.</li>
         <li>Your coins you keep, unless your killer was paid to kill you: then they take some of them. Killing never makes new coins.</li>
-        <li>Or, if someone other than a devil killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
+        <li>Or, if you can, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
       </ul>`,
   },

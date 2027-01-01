@@ -758,7 +758,7 @@ export class BotBrain {
   /** Totems this ghost walked to that were used up (or gone) before it got there. */
   private wastedTrips = 0;
   private wasGhost = false;
-  /** Whether it could have sworn revenge when it last died: not on a devil, or after a duel. */
+  /** Whether it could have sworn revenge when it last died: not on a devil, nor as a devil on an angel, or after a duel. */
   private grudge = false;
   /** Told when this bot comes back to life: how many revival totems it walked to, the last one included (set by the director). */
   onRevived: (trips: number) => void = () => {};
