@@ -54,6 +54,7 @@ import {
   TotemMemory,
 } from './sim/sim';
 import { EMOTES } from './sim/emotes';
+import { MEAT_SECONDS, running } from './sim/bull';
 import { MUSHROOM_PICK_TIME } from './sim/mushrooms';
 import { CROWN_GLINT_EVERY, CROWN_VEIL } from './sim/crown';
 import { alive } from './sim/herding';
@@ -166,6 +167,8 @@ const MAP_LEGEND: [IconId, string][] = [
   ['mushroom', 'mushroom close to you'],
   ['deer', 'deer you can see'],
   ['cow', 'cattle you can see'],
+  ['bull', 'bull you can see'],
+  ['meat', 'meat of a bull'],
   ['crate', 'crates of goods to trade'],
   ['storm', 'storm'],
   ['contract', 'contract to take'],
@@ -790,7 +793,7 @@ export class Hud {
     else if (squarePrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : squarePrompt(sim, me);
     else if (reviverPrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : reviverPrompt(sim, me);
     else if (sim.servable(me)) prompt = '<kbd>E</kbd>: get a ball · <kbd>Space</kbd>: jump into it';
-    else if (me.pickTarget !== null) prompt = 'Picking…';
+    else if (me.pickTarget !== null) prompt = sim.cutsMeat(me) ? 'Cutting meat…' : 'Picking…';
     else if (townGate && sim.gateToTurn(me)) {
       this.gate = townGate.id;
       this.more = { page: 'walls', at: 'gates' };
@@ -799,6 +802,7 @@ export class Hud {
       this.more = { page: 'walls', at: 'gates' };
       prompt = `<span class="warn">Closed gate: only for ${escapeHtml(sim.squareOf(townGate.center)?.town ?? 'the town')}</span>`;
     }
+    else if (sim.meatBy(me)) prompt = `Hold <kbd>E</kbd> for ${MEAT_SECONDS} s: cut a piece of meat, <b>+${sim.payAt(me.pos).meat}</b>`;
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s: pick the mushroom, <b>+${this.pickedMushroomPay()}</b>`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd>: pick';
@@ -1512,6 +1516,14 @@ export class Hud {
     for (const c of sim.cattle) {
       if (c.state === 'dead' || !(this.view.debug || sim.noticesCow(me, c))) continue;
       drawIcon(ctx, ICONS.cow, tx(c.pos.x), tz(c.pos.z), 0.55 * k, ICON_COLORS.cow);
+    }
+    for (const b of sim.bulls) {
+      if (!running(b) || !(this.view.debug || sim.noticesCow(me, b))) continue;
+      drawIcon(ctx, ICONS.bull, tx(b.pos.x), tz(b.pos.z), k, ICON_COLORS.bull);
+    }
+    for (const m of sim.meats) {
+      if (!this.view.debug && dist(me.pos, m.pos) > 45) continue;
+      drawIcon(ctx, ICONS.meat, tx(m.pos.x), tz(m.pos.z), 0.55 * k, ICON_COLORS.meat);
     }
     for (const f of sim.growingFlowers()) {
       if (!all && !sim.canSee(me, f)) continue;

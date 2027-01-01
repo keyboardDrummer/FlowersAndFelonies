@@ -265,6 +265,23 @@ As long as a stable stands in the Meadows, every few minutes a herd of 60 cows c
 | Bots | `src/sim/drover.ts`. See *Driving cattle* in `docs/how-the-ais-work.md` |
 | Playtest | `Cattle drive` in the Playtests menu |
 
+## Bull chases
+
+Every few minutes a bull stampedes across the Meadows, and pairs on bikes hunt it: one rides, the other shoots from the back. The numbers are in `src/sim/bull.ts`, the rules in `src/sim/rules/bulls.ts`, the looks in `src/render/bulls.ts`.
+
+| | |
+| --- | --- |
+| Coming and going | The first 150 s after the start, the next 240 s after the last was dead or gone. It winds its way from shore to shore (1200 to 1550 m) at 8.6 m/s, past the towns, over the bridges and through fences: 140 to 180 s. Nothing announces it |
+| Speed | Faster than anyone on foot (sprinting 7.8 m/s, skates 8.4), slower than a bike (10) |
+| Seeing it | Like cattle: from 45 m on the ground, from 130 m on a watchtower or a zeppelin. The horn of a watchtower blown at it says in the guild chat which bull it is, and where |
+| Sizes | Small, big and giant, as 4 : 3 : 2. Meant for 1, 2 and 5 pairs |
+| Bringing it down | 8, 20 or 60 arrows in it at the same time. Each falls out after as long as its weapon needs for 17 shots (31 s for a bow), so one archer never has more than 17 in it. Stones and blades do nothing |
+| Aiming | An arrow shot within 14 m of it and at most 2.2 m off the line (more for a bigger one) flies right at it, and harms nobody else |
+| In its way | It pushes people aside, without harm |
+| Meat | 2, 4 or 10 pieces around it, for 90 s. Hold `E` for 10 s, on foot: 300 coins (×1). Only one person can cut a piece at a time |
+| Bots | `src/sim/hunter.ts`. See *Hunting bulls* in `docs/how-the-ais-work.md` |
+| Playtest | `Bull chase` in the Playtests menu |
+
 ## Keep-up
 
 Another sport game. Six keep-up fields stand on open grass (as many as shoot spots), each marked by a post

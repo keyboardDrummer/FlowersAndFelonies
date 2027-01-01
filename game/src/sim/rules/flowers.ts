@@ -15,6 +15,7 @@ import {
   Vec2,
   within,
 } from '../math';
+import { MEAT_SECONDS } from '../bull';
 import { MUSHROOM_PICK_TIME } from '../mushrooms';
 import type { Sim, SimOptions } from '../sim';
 import { hiddenSightRange, sightRange, WALK_SPEED } from '../skills';
@@ -99,13 +100,13 @@ export class FlowerRules extends OnSim {
     flowers: 'shared',
   } as const;
   static readonly ids = {
-    nextFlowerId: (sim: Sim) => [...sim.flowers, ...sim.mushrooms].map((f) => f.id),
+    nextFlowerId: (sim: Sim) => [...sim.flowers, ...sim.mushrooms, ...sim.meats].map((f) => f.id),
   };
 
   readonly flowers: Flower[] = [];
   /** Where flowers grow. Only the host moves them; players never get to see more of them than their flowers. */
   readonly blooms: Bloom[] = [];
-  /** Mushrooms count along, so that Player.pickTarget is never ambiguous. */
+  /** Mushrooms and pieces of meat count along, so that Player.pickTarget is never ambiguous. */
   nextFlowerId = 1;
   bloomRng!: Rng;
 
@@ -145,7 +146,7 @@ export class FlowerRules extends OnSim {
 
   /** How far a player is with what they are picking, 0 to 1. */
   pickFraction(this: Sim, p: Player): number {
-    return p.pickProgress / (this.picksMushroom(p) ? MUSHROOM_PICK_TIME : PICK_TIME);
+    return p.pickProgress / (this.cutsMeat(p) ? MEAT_SECONDS : this.picksMushroom(p) ? MUSHROOM_PICK_TIME : PICK_TIME);
   }
 
   /** What a player can perceive: the same rule for humans (rendering) and AI (decisions). */
