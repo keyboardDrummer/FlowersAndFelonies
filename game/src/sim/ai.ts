@@ -640,6 +640,8 @@ export const KEEPUP_REREAD = 0.6;
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
 type Mode = 'bull' | 'herd' | 'drive' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'cart' | 'bandit' | 'wall' | 'wolves';
+/** What it does when it is after someone, or someone is after it: it does not look for cover then, nor walk around a herd in its way. */
+const FIGHTS: ReadonlySet<Mode> = new Set(['bull', 'ghost', 'devil', 'angel', 'survive', 'gang', 'guard', 'mark', 'defend', 'bandit', 'wolves']);
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -860,6 +862,8 @@ export class BotBrain {
   team: HerdTeam | null = null;
   /** What it does to drive cattle (set by the drovers of the director). */
   driving: DroveOrder | null = null;
+  /** Who leads the cattle drives: they know where the herds are, for it to walk around. */
+  droverLead!: () => Drovers;
   /** What it does to hunt a bull, with someone on a bike (set by the hunters of the director). */
   hunting: ((input: PlayerInput) => HuntMove) | null = null;
   teamRestUntil = 0;
@@ -1005,7 +1009,7 @@ export class BotBrain {
       this.ritualWanted = null;
     }
     this.mode = this.chooseMode();
-    const fights = this.mode === 'bull' || this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'defend' || this.mode === 'bandit' || this.mode === 'wolves';
+    const fights = FIGHTS.has(this.mode);
     if (!fights && this.takeCover(input)) {
       this.mode = 'hide';
       // On foot it is faster, and harder to see.
@@ -4176,6 +4180,16 @@ export class BotBrain {
       this.shutOut(input, goal);
       return;
     }
+    // It knows that running through a herd ruins it for those who drive it.
+    // (Pairs after a bull too: most of the time they only ride about to look for one.)
+    if (!this.driving && !p.ghost && (this.mode === 'bull' || !FIGHTS.has(this.mode)) && this.sim.droves.length) {
+      const herds = this.droverLead();
+      goal = herds.around(p, goal);
+      if (herds.nearCows(p)) {
+        this.sprintUntil = 0;
+        sprint = false;
+      }
+    }
     this.walkTo(input, goal, sprint);
   }
 
@@ -4384,6 +4398,7 @@ export class AIDirector {
     brain.hovelLead = () => this.hovels;
     brain.leftOpen = (kind, at) => !!this.shackCounts.get(`${this.sim.world.stripAt(at)}:${kind}`)?.lost.length;
     brain.stableLead = () => this.stables;
+    brain.droverLead = () => this.drovers;
     brain.onBuild = (kind) => {
       const k = strip();
       if (this.shortages[k]) this.shortages[k] = this.shortages[k].filter((x) => x !== kind);

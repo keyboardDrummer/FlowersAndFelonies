@@ -296,6 +296,7 @@ As long as a stable stands in the Meadows, the Blooming Desert, the Fire Jungle,
 | Fences | `I`: 4 m for 5 coins, for 8 minutes. Only cows mind them. The same key takes down the piece in front of you. A cow that bolts or breaks out goes right through |
 | Bots | `src/sim/drover.ts`. See *Driving cattle* in `docs/how-the-ais-work.md` |
 | Playtest | `Cattle drive` in the Playtests menu |
+| Measuring | `node scripts/herd-passers.mjs start 1,2,3,4` prints how much of a herd comes home in games full of bots, and who made the cows bolt and break out: those who drive them or those who pass by |
 
 ## Bull chases
 

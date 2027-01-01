@@ -338,6 +338,43 @@ describe('a guild and its herd', () => {
   });
 });
 
+describe('AI players who are not after the cattle', () => {
+  /** A bot runs to a place on the other side of a herd. How close it came to a cow, whether one bolted, and whether it got there. */
+  const pass = (aware: boolean, seed: number) => {
+    const sim = game(seed);
+    const ai = new AIDirector(sim, seed);
+    ai.drovers.on = false;
+    ai.drovers.aware = aware;
+    const at = open(sim, 12);
+    sim.startDrove(0, [at, onMap(add(at, v(0, 90)))]);
+    const from = sim.world.findLand(new Rng(seed), onMap(add(at, v(-45, 0))), 0, 6);
+    const to = sim.world.findLand(new Rng(seed + 1), onMap(add(at, v(45, 0))), 0, 6);
+    const p = player(sim, from);
+    const bot = ai.add(p, { ...botProfiles(1)[0].personality, aggression: 0 });
+    const walk = bot as unknown as { moveTo(input: Player['input'], to: Vec2, sprint: boolean): void };
+    let closest = Infinity;
+    let bolted = false;
+    for (let t = 0; t < 60 && dist(p.pos, to) > 1; t += DT) {
+      ai.drovers.update();
+      p.input = emptyInput();
+      walk.moveTo(p.input, to, true);
+      sim.step(DT);
+      closest = Math.min(closest, ...sim.cattle.map((c) => dist(c.pos, p.pos)));
+      bolted ||= sim.cattle.some((c) => c.state === 'bolt' || c.state === 'wild');
+    }
+    return { closest, bolted, there: dist(p.pos, to) <= 1 };
+  };
+
+  it('walk around a herd instead of through it, and get where they are going', () => {
+    for (const seed of [6, 7, 8]) {
+      expect(pass(false, seed)).toMatchObject({ bolted: true });
+      const { closest, bolted, there } = pass(true, seed);
+      expect({ bolted, there }).toEqual({ bolted: false, there: true });
+      expect(closest).toBeGreaterThan(COW_CROWDS);
+    }
+  }, 60_000);
+});
+
 describe('a herd that broke up', () => {
   it('is told apart in groups of cows that are close together, also over the edge of the map', () => {
     const w = new World(5, undefined, zoneOf('start'));
