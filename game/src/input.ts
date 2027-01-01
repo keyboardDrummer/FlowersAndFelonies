@@ -1,7 +1,7 @@
 import type { ComeBackOrder, ReviverOrder } from './sim/sim';
 import type { GuildOrder } from './sim/sim';
 import { v } from './sim/math';
-import { PlayerInput, ScryOrder, VehicleKind } from './sim/sim';
+import { MapOrder, PlayerInput, VehicleKind } from './sim/sim';
 import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
@@ -28,7 +28,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; scry?: ScryOrder; stopScry?: true; setFee?: number; say?: string; guild?: GuildOrder; comeBack?: ComeBackOrder; setReviver?: ReviverOrder; boots?: Boot; build?: BuildOrder; decorate?: DecorOrder; donate?: Donation; payUpkeep?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; readMap?: MapOrder; stopMap?: true; setFee?: number; say?: string; guild?: GuildOrder; comeBack?: ComeBackOrder; setReviver?: ReviverOrder; boots?: Boot; build?: BuildOrder; decorate?: DecorOrder; donate?: Donation; payUpkeep?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it. After a waypoint you go on
@@ -129,7 +129,7 @@ export class HumanInput {
     this.shopAction.setPrice = level;
   }
 
-  /** Pay for a look into the crystal ball you stand at, or stop looking. */
+  /** Pay for a look at the map table you stand at, or stop looking. */
   say(text: string) {
     this.shopAction.say = text;
   }
@@ -151,15 +151,15 @@ export class HumanInput {
     this.keys.clear();
   }
 
-  scry(o: ScryOrder) {
-    this.shopAction.scry = o;
+  readMap(o: MapOrder) {
+    this.shopAction.readMap = o;
   }
 
-  stopScry() {
-    this.shopAction.stopScry = true;
+  stopMap() {
+    this.shopAction.stopMap = true;
   }
 
-  /** Set what a look into your own crystal ball costs. */
+  /** Set what a look at your own map table costs. */
   setFee(fee: number) {
     this.shopAction.setFee = fee;
   }

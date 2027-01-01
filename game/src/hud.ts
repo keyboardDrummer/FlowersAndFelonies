@@ -94,7 +94,7 @@ import {
 } from './mapIcons';
 import { priceText } from './shopkeeping';
 import { villages } from './sim/shops';
-import { ballPrompt } from './crystalBall';
+import { mapTablePrompt } from './mapTable';
 import { upkeepPrompt } from './waypoint';
 import { weaponSpec } from './sim/weapons';
 import { ZEPPELIN_HP } from './sim/zeppelin';
@@ -102,6 +102,7 @@ import { ROAD_HALF_WIDTH } from './sim/roads';
 import { RoadPlan } from './roadPlan';
 import {
   isShop,
+  MARK_SECONDS,
   seenByGhosts,
   Shack,
   shackCost,
@@ -784,7 +785,7 @@ export class Hud {
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? '<kbd>E</kbd>: open the market' : `<kbd>E</kbd>: see what the ${shackName(sim.shackAt(me)!.kind)} sells${sim.shackAt(me)!.price === 1 ? '' : ` <small>(${priceText(sim.shackAt(me)!.price)})</small>`}`;
     else if (sim.monumentAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : `<kbd>E</kbd>: read ${sim.monumentAt(me)!.owner === me.id ? 'your' : `${escapeHtml(sim.monumentAt(me)!.ownerName)}'s`} monument`;
-    else if (sim.ballAt(me) && !sim.servable(me)) prompt = this.shopOpen() || me.scrying !== undefined ? '' : ballPrompt(sim, sim.ballAt(me)!, me);
+    else if (sim.mapTableAt(me) && !sim.servable(me)) prompt = this.shopOpen() || me.readingMap !== undefined ? '' : mapTablePrompt(sim, sim.mapTableAt(me)!, me);
     else if (sim.waypointBy(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : upkeepPrompt(sim, sim.waypointBy(me)!, me);
     else if (squarePrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : squarePrompt(sim, me);
@@ -886,8 +887,8 @@ export class Hud {
     }
 
     this.drawMinimap();
-    // The whole map: in a crystal ball, or with Tab in debug mode.
-    this.setBigMap(me.scrying !== undefined || (this.tabHeld && this.view.debug));
+    // The whole map: on a map table, or with Tab in debug mode.
+    this.setBigMap(me.readingMap !== undefined || (this.tabHeld && this.view.debug));
     if (this.bigMapOpen) this.drawBigMap();
   }
 
@@ -895,7 +896,7 @@ export class Hud {
     if (open === this.bigMapOpen) return;
     this.bigMapOpen = open;
     $('bigmap-wrap').style.display = open ? 'flex' : 'none';
-    $('map-note').innerHTML = this.me.scrying !== undefined ? 'You look into the crystal ball: <kbd>E</kbd>, <kbd>Esc</kbd> or walking away ends it' : 'Debug mode: everything there is';
+    $('map-note').innerHTML = this.me.readingMap !== undefined ? 'You look at the map table: <kbd>E</kbd>, <kbd>Esc</kbd> or walking away ends it' : 'Debug mode: everything there is';
   }
 
   /** The whole map, north up, sized to fill the screen. */
@@ -906,6 +907,51 @@ export class Hud {
     // It is a square as high as the world: a whole world of one zone, and of a mixed world (longer east-west) the part around you.
     this.drawMap(c, this.mapMiddle(), 0, this.sim.world.halfZ, 1.8 * (size / 900), this.view.debug);
     this.nameVillages(c, 1.8 * (size / 900));
+    this.drawMarks(c, 1.8 * (size / 900));
+  }
+
+  /** On a map table: who and what was spotted from a watchtower of its town, where that was, fainter the longer ago. */
+  private drawMarks(c: HTMLCanvasElement, k: number) {
+    const { sim, me } = this;
+    const table = sim.shacks.find((s) => s.id === me.readingMap);
+    if (!table) return;
+    const ctx = c.getContext('2d')!;
+    const s = c.width / (sim.world.halfZ * 2);
+    const middle = this.mapMiddle();
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.font = `bold ${8 * k}px system-ui, sans-serif`;
+    // (Players on top.)
+    for (const m of sim.marksOn(table).sort((a, b) => +(a.kind === 'player') - +(b.kind === 'player'))) {
+      const x = c.width / 2 + (m.pos.x - middle) * s;
+      const y = c.width / 2 + m.pos.z * s;
+      ctx.globalAlpha = Math.max(0.25, 1 - (sim.time - m.at) / MARK_SECONDS);
+      if (m.kind !== 'player') {
+        const icon = m.kind === 'totem' ? m.totem! : m.kind;
+        const [color, size] = m.kind === 'totem' ? [TOTEM_COLORS[m.totem!], 0.95] : m.kind === 'flower' ? [hex(m.color!), 0.6] : [ICON_COLORS[m.kind], m.kind === 'cow' ? 0.55 : 0.75];
+        drawIcon(ctx, ICONS[icon], x, y, size * k, color);
+        continue;
+      }
+      const q = sim.player(m.of);
+      if (!q || q === me) continue;
+      const color = hex(m.bones ? BONE_COLOR : q.color);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5 * k;
+      ctx.beginPath();
+      ctx.arc(x, y, 4 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // (No name gives away who a skeleton is.)
+      if (!m.bones) {
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.lineWidth = 2.5 * k;
+        ctx.fillStyle = '#fff';
+        ctx.strokeText(q.name, x, y - 7 * k);
+        ctx.fillText(q.name, x, y - 7 * k);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** What the whole map has in its middle (east-west): you, but it does not go past the edges of the world. */
@@ -1246,7 +1292,7 @@ export class Hud {
 
   /**
    * Terrain, game spots, totems, flowers you can see and yourself, around (cx, cz). Marks are scaled by k. Where other players are
-   * is not on the map, whatever you know about them, nor in a crystal ball: only in debug mode. `all`: also what you cannot see, or
+   * is not on the map, whatever you know about them, nor on a map table (but see drawMarks): only in debug mode. `all`: also what you cannot see, or
    * could not as a ghost or alive.
    */
   private drawMap(c: HTMLCanvasElement, cx: number, cz: number, range: number, k: number, all = false) {

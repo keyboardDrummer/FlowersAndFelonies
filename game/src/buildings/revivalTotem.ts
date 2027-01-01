@@ -1,6 +1,6 @@
 import { SIGNS } from '../mapIcons';
 import { building } from './building';
-import { BALL_FEE_MAX } from './crystalBall';
+import { MAP_FEE_MAX } from './mapTable';
 
 /** As much as a watchtower: both help a town to defend itself. */
 export const REVIVER_COST = 300;
@@ -9,7 +9,7 @@ export const COINS_PER_REVIVER = 100;
 /** It brings back this many ghosts when it is full, and gets one life back this often (seconds). The same for everyone: it does not count who there are. */
 export const REVIVER_LIVES = 5;
 export const LIFE_EVERY = 60;
-/** What coming back costs until the owner sets another price (coins). The most is that of a crystal ball. */
+/** What coming back costs until the owner sets another price (coins). The most is that of a map table. */
 export const REVIVER_FEE = 10;
 /** This close to its middle a ghost can come back to life, and its owner can set who may (meters). */
 export const REVIVER_REACH = 2.5;
@@ -43,7 +43,7 @@ export const revivalTotem = building({
     <h4 id="revivers" data-at="revivers">Revival totems of players</h4>
     <ul>
       <li>You can build a revival totem almost anywhere, for <b>${REVIVER_COST} coins</b>. A ghost at one comes back to life with <kbd>E</kbd>, as at those that stand in the wild. The living see this one too.</li>
-      <li>Its owner decides <b>who may use it</b>: everyone, their guild, or only they themselves; and <b>what it costs</b>, from nothing to ${BALL_FEE_MAX} coins (${REVIVER_FEE} at first). Press <kbd>E</kbd> at yours. You get all of it, wherever you are, and pay nothing yourself. If you are in a guild, a new one is for your guild.</li>
+      <li>Its owner decides <b>who may use it</b>: everyone, their guild, or only they themselves; and <b>what it costs</b>, from nothing to ${MAP_FEE_MAX} coins (${REVIVER_FEE} at first). Press <kbd>E</kbd> at yours. You get all of it, wherever you are, and pay nothing yourself. If you are in a guild, a new one is for your guild.</li>
       <li>It has <b>${REVIVER_LIVES} lives</b>, for everyone together, and gets one back every ${LIFE_EVERY} s. The lights that circle it show how many are left.</li>
       <li>It has no upkeep, and lightning does it no harm. It comes down like a shack, and pays a devil +${COINS_PER_REVIVER}. When its owner has left the game, it is for everyone, and free.</li>
       <li>AI ghosts use one that is close, if they may and it is not too dear. AI players do not build them yet.</li>

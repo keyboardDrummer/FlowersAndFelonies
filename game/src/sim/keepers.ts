@@ -28,13 +28,13 @@ import {
 } from './math';
 import { ROAD_MAX, type RoadOption } from './roads';
 import {
-  BALL_COST,
-  BOT_BALL_FEE,
+  BOT_MAP_FEE,
   BUILD_DIST,
   BuildOrder,
   HOVELS_HOME,
   isShop,
   isWaypoint,
+  MAP_TABLE_COST,
   Shack,
   SHACK_COST,
   SHACK_RANGE,
@@ -139,7 +139,7 @@ const CORNER = 0.33;
 const SHOP_STREET = 2.5;
 /** So many ways to turn a square it thinks of. */
 const TURNS = 18;
-/** A crystal ball stands this far from the middle (meters): it takes no place where a shop could stand. */
+/** A map table stands this far from the middle (meters): it takes no place where a shop could stand. */
 const BALL_OUT = 12;
 
 /** Shops of a kind keep this far apart (meters), as far as bots are concerned. */
@@ -571,16 +571,16 @@ export class Keeper {
     return true;
   }
 
-  /** It puts a crystal ball at its town, behind the shops, if there is none yet. It asks little for a look: that is not worth much. */
+  /** It puts a map table at its town, behind the shops, if there is none yet. It asks little for a look: that is not worth much. */
   private ball(): boolean {
     const { sim, me } = this;
     const home = this.home();
-    if (!home || me.coins < SHACK_COST + BALL_COST || !townAt(sim.shacks, home.square)) return false;
+    if (!home || me.coins < SHACK_COST + MAP_TABLE_COST || !townAt(sim.shacks, home.square)) return false;
     if (sim.shacks.some((s) => s.kind === 'crystal' && within(s.pos, home.square, TOWN_REACH))) return false;
     const spots = Array.from({ length: SLOTS }, (_, i) => onMap(add(home.square, scale(fromHeading((i * Math.PI * 2) / SLOTS), BALL_OUT))));
     const spot = spots.find((c) => !sim.inArena(c) && !sim.spotProblem(c, 'crystal'));
     if (!spot) return false;
-    this.goBuild({ kind: 'crystal', turn: 0, fee: BOT_BALL_FEE }, spot, home.square);
+    this.goBuild({ kind: 'crystal', turn: 0, fee: BOT_MAP_FEE }, spot, home.square);
     return true;
   }
 

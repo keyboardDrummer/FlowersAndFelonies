@@ -31,7 +31,7 @@ import {
 } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import {
-  BOT_BALL_FEE,
+  BOT_MAP_FEE,
   HOVEL_GAP,
   isShop,
   SHACK_COST,
@@ -117,12 +117,12 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'watchtower',
     label: 'Watchtower',
-    help: 'Your village and the one across the field are at war, and you have a watchtower. Climb it (X), take up the binoculars (E) and look around with the mouse. Blow the horn (F or click) when you see devils coming: a flare rises where you look, and armed bots of your village may go there. Build another one with Z, then =.',
+    help: 'Your village and the one across the field are at war, and you have a watchtower and a map table. Climb the tower (X), take up the binoculars (E) and look around with the mouse. Blow the horn (F or click) when you see devils coming: a flare rises where you look, and armed bots of your village may go there. Build another one with Z, then =.',
   },
   {
     id: 'crystal',
-    label: 'Crystal ball',
-    help: 'Your own crystal ball on one side and someone else\'s on the other. Press E at one: pay for a look at the whole map, or set the price of your own. Build more with Z, then -. Its owner gets the whole price. In debug mode (K), holding Tab shows a map of everything.',
+    label: 'Map table',
+    help: 'Your own map table on one side and someone else\'s on the other. Press E at one: pay for a look at the whole map, or set the price of your own. Build more with Z, then -. Its owner gets the whole price. In debug mode (K), holding Tab shows a map of everything.',
   },
   {
     id: 'decor',
@@ -142,7 +142,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'village',
     label: 'Villages and prices',
-    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the whole map: build a crystal ball (Z, -) and look into it.',
+    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the whole map: build a map table (Z, -) and look at it.',
   },
   {
     id: 'trade',
@@ -246,7 +246,7 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
     case 'watchtower':
       return watchtowerTest(sim, opts);
     case 'crystal':
-      return crystalTest(sim, opts);
+      return mapTableTest(sim, opts);
     case 'decor':
       return decorTest(sim, opts);
     case 'village':
@@ -760,14 +760,18 @@ function guildTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 // ---- watchtowers ------------------------------------------------------------------
 
-/** The villages at war, with a watchtower by yours, and you at its foot. */
+/** The villages at war, with a watchtower and a map table by yours, and you at the foot of the tower. */
 function watchtowerTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const run = warTest(sim, opts);
   const { me } = run;
   const rng = new Rng(5);
-  let spot = me.pos;
-  for (let k = 0; k < 200 && sim.spotProblem(spot, 'watchtower'); k++) spot = sim.world.findLand(rng, me.pos, 9, 18);
+  const square = me.pos;
+  let spot = square;
+  for (let k = 0; k < 200 && sim.spotProblem(spot, 'watchtower'); k++) spot = sim.world.findLand(rng, square, 9, 18);
   const tower = sim.placeShack('watchtower', spot, heading(sub(me.pos, spot)), me);
+  // (Not by a shop: E would be about that.)
+  for (let k = 0; k < 200 && (k === 0 || sim.spotProblem(spot, 'crystal') || sim.shackNear(spot, 6)); k++) spot = sim.world.findLand(rng, square, 7, 22);
+  sim.placeShack('crystal', spot, heading(sub(square, spot)), me);
   me.pos = add(tower.pos, scale(fromHeading(tower.turn), 2.3));
   me.coins = Math.max(me.coins, 2000);
   return run;
@@ -832,10 +836,10 @@ function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   return { me, look: 0, step() {} };
 }
 
-// ---- crystal balls ----------------------------------------------------------------
+// ---- map tables -------------------------------------------------------------------
 
-/** A ball of your own and one of a bot, on either side of you. */
-function crystalTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+/** A map table of your own and one of a bot, on either side of you. */
+function mapTableTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const rng = new Rng(seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
@@ -845,8 +849,8 @@ function crystalTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   [me, bot].forEach((owner, i) => {
     let spot = add(at, scale(fromHeading(i ? 0.6 : -0.6), 6));
     for (let k = 0; k < 60 && sim.spotProblem(spot, 'crystal'); k++) spot = sim.world.findLand(rng, at, 5, 14);
-    const ball = sim.placeShack('crystal', spot, heading(sub(at, spot)), owner);
-    if (owner === bot) ball.fee = BOT_BALL_FEE;
+    const table = sim.placeShack('crystal', spot, heading(sub(at, spot)), owner);
+    if (owner === bot) table.fee = BOT_MAP_FEE;
   });
   return { me, look: 0, step() {} };
 }

@@ -157,7 +157,7 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): in the
 | Enter | Talk to everyone in your guild |
 | U | Your guild: who is in it, join one that is around, found one, or leave |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a map table; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -433,9 +433,9 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes, wagons and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels, stables and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, hovels, stables and monuments it does no harm |
 | Hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; a shop in a town takes 8 (`TOWN_SHOP_HITS`), but lightning still burns it with one bolt. It looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
-| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a crystal ball) as little houses (a white rim: yours) |
+| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a map table) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
 | Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 25, spear 50, great axe 70, longbow 55, crossbow 75, shield 50, sword and shield 60 coins |
@@ -560,14 +560,16 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 | Several at once | With a wagon: see *The wagon* |
 | Bots | Between two games, peaceful bots (50%) and aggressive ones (20%) fetch a crate from a town within 80 m if it pays (`src/sim/trader.ts`). Outside the Meadows, aggressive bots with a weapon go after someone with a crate (30 to 45%, one roll per crate) |
 
-### Crystal balls
+### Map tables
+
+(They were crystal balls before; in the code and in saved worlds the kind is still `crystal`.)
 
 | Rule | Detail |
 | --- | --- |
-| The whole map | Only in a crystal ball (`src/buildings/crystalBall.ts`, `src/sim/rules/crystalBalls.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players. (Tab shows a map of everything, but only in debug mode) |
+| The whole map | Only on a map table (`src/buildings/mapTable.ts`, `src/sim/rules/mapTables.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players, except what a watchtower of its town spotted. (Tab shows a map of everything, but only in debug mode) |
 | Cost | 200 coins, no upkeep, and lightning does it no harm. 3 hits bring it down; a devil gets +75 |
 | The price of a look | The owner sets it: 0 to 100 coins, 5 at first. They get all of it, and look for free. If they left the game it is free |
-| Bots | They put one at their towns, for 2 coins a look (`BOT_BALL_FEE`). They do not pay for a look themselves |
+| Bots | They put one at their towns, for 2 coins a look (`BOT_MAP_FEE`). They do not pay for a look themselves |
 
 ### Watchtowers
 
@@ -575,6 +577,7 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 | --- | --- |
 | The tower | 300 coins, no upkeep, and lightning does it no harm (`src/buildings/watchtower.ts`, `src/sim/rules/lookouts.ts`). Its deck is 11 m up, over the trees, with room for 2. X climbs up and down, 2 s each, for anyone but nobles. 3 hits bring it down: who is on it drops to the ground unharmed, and a devil gets +100 |
 | Binoculars | E on the deck. They reach 150 m, also through haze, but show only about 20° at a time. Flowers, deer, pigeons, mushrooms and totems in them are seen too. Sneaking players still cannot be spotted from further than 60 m |
+| Marks | What a lookout has in the binoculars is marked on the map tables of the town within 45 m of the tower, where it was last seen, and fades out in 60 s (`MARK_SECONDS`): players (a dot with their name), flowers, deer, cattle, mushrooms and totems. (Pigeon shoots, golf, keep-up fields and the magnet are on every map anyway.) Not behind tree crowns, boulders or hills, nor sneaking unseen. Skeletons get no name. Whoever the lookout is, and whoever looks at the table |
 | The horn | F or click with the binoculars up: heard 170 m around, and a red flare stands for 25 s over the spot looked at. Everyone sees the flare. Every 15 s for each tower. Maps do not show it |
 | The glint | Whoever is in the binoculars sees them glint |
 | Fighting | The deck is a place to shoot from. Blades do not reach it from below, only from someone else on it. A slingshot stone makes a lookout drop the binoculars |
@@ -757,7 +760,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/sim/rules/revivers.ts`, `src/reviverPanel.ts`: revival totems that players build, and their window.
 - `src/sim/rules/hovels.ts`, `src/sim/hovels.ts`: hovels, and the bots that build them.
-- `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
+- `src/sim/rules/mapTables.ts`, `src/mapTable.ts`: looking at map tables, and their window.
 - `src/sim/captaincy.ts`: bots that act as captain of their guild: they say in its chat where to gather when devils come.
 - `src/sim/shares.ts`, `src/sim/rules/guildMoney.ts`: which income and expenses a guild shares, and its bank.
 - `src/sim/rules/guilds.ts`, `src/guildPanel.ts`, `src/chat.ts`: who is in a guild, its window, and its chat.

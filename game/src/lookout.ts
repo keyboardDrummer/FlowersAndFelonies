@@ -27,5 +27,7 @@ export function lookoutPrompt(sim: Sim, me: Player, target: Vec2 | undefined): s
   const tower = sim.towerOf(me);
   const wait = tower ? Math.ceil(sim.hornWait(tower)) : 0;
   const horn = `<kbd>F</kbd>: blow the horn, flare here${wait ? ` <small>(in ${wait} s)</small>` : target ? '' : ' <small>(too far)</small>'}`;
-  return `${horn} · <kbd>E</kbd>: put away`;
+  const marked = sim.marking(me);
+  const marks = marked ? `<b>${marked}</b> marked on the town's map · ` : '';
+  return `${marks}${horn} · <kbd>E</kbd>: put away`;
 }

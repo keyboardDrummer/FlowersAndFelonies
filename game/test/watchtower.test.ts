@@ -15,6 +15,7 @@ import {
 import {
   FLARE_SECONDS,
   HORN_EVERY,
+  MARK_SECONDS,
   SPY_HALF,
   SPY_RANGE,
   TOWER_DECK,
@@ -147,6 +148,120 @@ describe('the binoculars', () => {
     press(sim, ann, { mount: true });
     expect(ann.ride).toMatchObject({ phase: 'off' });
     expect(ann.ride!.spying).toBeFalsy();
+  });
+});
+
+describe('marks on map tables', () => {
+  /** A town with a map table by the tower, another far off, and Bea in the open where Ann looks. */
+  function town() {
+    const s = setup();
+    // (Nothing else to see.)
+    for (const list of [s.sim.totems, s.sim.deer, s.sim.mushrooms, s.sim.flowers, s.sim.cattle]) list.length = 0;
+    const { sim, tower, ann, bea } = s;
+    const square = sim.placeShack('town', add(tower.pos, v(0, 12)), 0, ann);
+    const table = sim.placeShack('crystal', add(tower.pos, v(0, 20)), 0, ann);
+    const far = add(tower.pos, v(200, 0));
+    sim.placeShack('town', far, 0, ann);
+    const other = sim.placeShack('crystal', add(far, v(8, 0)), 0, ann);
+    climb(sim, ann);
+    // (Somewhere a lookout sees them.)
+    const open = (sees: boolean) => {
+      for (let a = 0; a < 6; a += 0.1)
+        for (const d of [40, 55, 70]) {
+          const at = add(ann.pos, scale(fromHeading(a), d));
+          if (!world.blocked(at) && !world.obstaclesNear(at, 1).length && sim.clearView(ann.pos, sim.footing(ann) + 1.6, at, world.groundAt(at) + 1.1) === sees) return at;
+        }
+      throw new Error('no such spot');
+    };
+    const look = (at: Vec2) => {
+      bea.pos = { ...at };
+      press(sim, ann, { spy: true, face: heading(sub(at, ann.pos)) });
+      run(sim, 1);
+    };
+    return { ...s, square, table, other, open, look };
+  }
+
+  it('show whom a lookout sees, in the town by the tower only', () => {
+    const { sim, table, other, ann, bea, open, look } = town();
+    run(sim, 1);
+    expect(sim.marks).toEqual([]);
+    look(open(true));
+    expect(sim.marksOn(table).filter((m) => m.kind === 'player').map((m) => m.of)).toEqual([bea.id]);
+    expect(dist(sim.marksOn(table)[0].pos, bea.pos)).toBeLessThan(1);
+    expect(sim.marksOn(other)).toEqual([]);
+    expect(sim.marking(ann)).toBe(1);
+    expect(JSON.stringify(makeSnapshot(sim))).toContain('"marks"');
+  });
+
+  it('show games too, but no flower hidden in a bush', () => {
+    const { sim, table, ann, open } = town();
+    const at = open(true);
+    const thing = (x: object) => ({ id: 900, pos: { ...at }, ...x });
+    sim.flowers.push(thing({ state: 'growing', hidden: false, color: 0xff0000 }) as Sim['flowers'][number], thing({ id: 901, state: 'growing', hidden: true }) as Sim['flowers'][number]);
+    sim.totems.push(thing({ kind: 'survival', readyAt: 0, charges: 1 }) as Sim['totems'][number], thing({ id: 901, kind: 'revive', readyAt: 0, charges: 1 }) as Sim['totems'][number]);
+    sim.mushrooms.push(thing({ state: 'growing', grewAt: 0 }) as Sim['mushrooms'][number]);
+    sim.deer.push(thing({ state: 'graze' }) as Sim['deer'][number]);
+    sim.cattle.push(thing({ state: 'walk' }) as Sim['cattle'][number]);
+    ann.ride = { ...ann.ride!, spying: true };
+    ann.facing = heading(sub(at, ann.pos));
+    sim.markCheckAt = 0;
+    sim.stepMarks();
+    const games = sim.marksOn(table).filter((m) => m.kind !== 'player');
+    expect(games.map((m) => `${m.kind} ${m.of}`)).toEqual(['flower 900', 'deer 900', 'cow 900', 'mushroom 900', 'totem 900']);
+    expect([games[0].color, games[4].totem]).toEqual([0xff0000, 'survival']);
+    expect(games.every((m) => dist(m.pos, at) < 0.01)).toBe(true);
+  });
+
+  it('stay where someone was last seen, and go out', () => {
+    const { sim, table, ann, bea, open, look } = town();
+    look(open(true));
+    press(sim, ann, { spy: false });
+    const seen = { ...sim.marksOn(table)[0].pos };
+    bea.pos = add(bea.pos, v(3, 0));
+    run(sim, 5);
+    expect(sim.marksOn(table)[0].pos).toEqual(seen);
+    run(sim, MARK_SECONDS);
+    expect(sim.marks).toEqual([]);
+  });
+
+  it('leave out who is behind a tree, sneaks, or is a ghost', () => {
+    const { sim, bea, open, look } = town();
+    look(open(false));
+    expect(sim.marks).toEqual([]);
+    const { sim: sim2, bea: bea2, open: open2, look: look2 } = town();
+    bea2.ghost = true;
+    look2(open2(true));
+    expect(sim2.marks).toEqual([]);
+    const s = town();
+    const at = s.open(true);
+    s.bea.pos = { ...at };
+    s.bea.input = { ...emptyInput(), sneak: true };
+    s.sim.step(DT);
+    run(s.sim, 2);
+    expect(s.bea.hideWidth).not.toBeNull();
+    s.ann.input = { ...emptyInput(), spy: true, face: heading(sub(at, s.ann.pos)) };
+    s.sim.step(DT);
+    run(s.sim, 1);
+    expect(s.sim.marks).toEqual([]);
+    expect(bea.ghost).toBe(false);
+  });
+
+  it('do not say who a skeleton is, and go with who leaves', () => {
+    const { sim, table, bea, open, look } = town();
+    bea.bones = { since: 0 } as unknown as Player['bones'];
+    look(open(true));
+    expect(sim.marksOn(table).every((m) => m.bones)).toBe(true);
+    sim.removePlayer(bea.id);
+    run(sim, 1);
+    expect(sim.marks).toEqual([]);
+  });
+
+  it('can be tried in the playtest', () => {
+    const { sim } = towerPlaytest();
+    const [tower, table] = ['watchtower', 'crystal'].map((kind) => sim.shacks.find((s) => s.kind === kind)!);
+    const town = sim.watchedTown(tower.pos)!;
+    sim.marks.push({ id: 1, kind: 'player', of: sim.players[1].id, town: town.id, pos: { ...table.pos }, at: sim.time });
+    expect(sim.marksOn(table)).toHaveLength(1);
   });
 });
 
