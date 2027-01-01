@@ -433,13 +433,13 @@ The same for each game (proposed, 2027-01-01). An empty cell is a game that is n
 | % | Meadows | Blooming Desert | Fire Jungle | Goldwood | Midland | Ashlands | Snowfields | Frost Canyons | Frozen Hell |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Flowers | 35 | 30 | 30 | 20 | 3 | 3 | 5 | 6 | 6 |
-| Pigeons | 15 | 10 | 10 | 15 | 2 | 2 | 20 | 9 | 9 |
+| Pigeons | 15 | 10 | 10 | 15 | 2 | 2 | 17 | 9 | 9 |
 | Keep-up | 17 | 8 | 4 | 12 | 12 | 9 |  |  |  |
 | Herding | 18 | 7 | 3 | 10 | 12 | 8 |  |  |  |
 | Bull chase | 10 |  |  |  |  |  |  |  |  |
 | Driving cattle | 5 | 5 | 3 |  | 6 | 5 |  |  |  |
-| Golf |  |  |  | 35 | 4 | 2 | 62 | 15 | 7 |
-| Mushrooms |  |  |  | 8 | 1 | 1 | 13 | 5 | 3 |
+| Golf |  |  |  | 35 | 4 | 2 | 63 | 15 | 7 |
+| Mushrooms |  |  |  | 8 | 1 | 1 | 15 | 5 | 3 |
 | Pickpocketing |  |  |  |  | 10 | 9 |  | 13 | 14 |
 | Telekleptomania |  |  |  |  | 5 | 5 |  | 7 | 5 |
 | Trade |  |  |  |  | 5 | 6 |  | 5 | 5 |
@@ -470,7 +470,7 @@ The scores of the games:
 | Fighting wolves | 0 | 8 | Only others can free you, and you can die |
 | Keep-up, herding, bulls, cattle | 1 | 0 | Everyone who helps is paid |
 | Flowers | 2 | 0 | You pick for yourself, but there are often enough for everyone |
-| Pigeons | 4 | 0 | You shoot for yourself, at the same pigeons as the others |
+| Pigeons | 3 | 0 | You shoot for yourself, at the same pigeons as the others |
 | Golf | 8 | 0 | Fixed prizes, and the first takes the best |
 | Mushrooms | 9 | 0 | Only one player gets each |
 | Trade | 6 | 4 | Bringing crates is honest work, but you can be robbed |
