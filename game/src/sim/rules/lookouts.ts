@@ -3,6 +3,7 @@
  * on the map tables of the town, and blowing the horn (the numbers are in
  * ../../buildings/watchtower.ts). Who is on a tower is kept with the players, as for a zeppelin (Player.ride).
  */
+import { running } from '../bull';
 import { alive } from '../herding';
 import type { Ride } from '../bike';
 import {
@@ -47,7 +48,7 @@ export interface Flare {
 }
 
 /** What lookouts mark: players, and the games that a map shows only to who sees them. */
-export const MARKED = ['player', 'flower', 'deer', 'cow', 'mushroom', 'totem'] as const;
+export const MARKED = ['player', 'flower', 'deer', 'cow', 'bull', 'meat', 'mushroom', 'totem'] as const;
 /** Someone or something a lookout saw, for the map tables of the town by the tower. It stays where it was last seen. */
 export interface Mark {
   id: number;
@@ -214,6 +215,8 @@ export class LookoutRules extends OnSim {
       ...this.flowers.filter((f) => this.canSee(p, f) && clear(f, 0.5)).map((f): Sight => ({ kind: 'flower', of: f.id, pos: f.pos, color: f.color })),
       ...this.deer.filter((d) => alive(d) && clear(d, 0.8)).map((d): Sight => ({ kind: 'deer', of: d.id, pos: d.pos })),
       ...this.cattle.filter((c) => c.state !== 'dead' && clear(c, 1)).map((c): Sight => ({ kind: 'cow', of: c.id, pos: c.pos })),
+      ...this.bulls.filter((b) => running(b) && clear(b, 1)).map((b): Sight => ({ kind: 'bull', of: b.id, pos: b.pos })),
+      ...this.meats.filter((m) => clear(m, 0.3)).map((m): Sight => ({ kind: 'meat', of: m.id, pos: m.pos })),
       ...this.mushrooms.filter((m) => this.canSeeMushroom(p, m) && clear(m, 0.3)).map((m): Sight => ({ kind: 'mushroom', of: m.id, pos: m.pos })),
       ...this.totems.filter((t) => this.canSeeTotem(p, t) && clear(t, 1.5)).map((t): Sight => ({ kind: 'totem', of: t.id, pos: t.pos, totem: t.kind })),
     ];

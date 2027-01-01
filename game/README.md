@@ -265,6 +265,23 @@ As long as a stable stands in the Meadows, every few minutes a herd of 60 cows c
 | Bots | `src/sim/drover.ts`. See *Driving cattle* in `docs/how-the-ais-work.md` |
 | Playtest | `Cattle drive` in the Playtests menu |
 
+## Bull chases
+
+Every few minutes a bull stampedes across the Meadows, and pairs on bikes hunt it: one rides, the other shoots from the back. The numbers are in `src/sim/bull.ts`, the rules in `src/sim/rules/bulls.ts`, the looks in `src/render/bulls.ts`.
+
+| | |
+| --- | --- |
+| Coming and going | The first 150 s after the start, the next 240 s after the last was dead or gone. It winds its way from shore to shore (1200 to 1550 m) at 8.6 m/s, past the towns, over the bridges and through fences: 140 to 180 s. Nothing announces it |
+| Speed | Faster than anyone on foot (sprinting 7.8 m/s, skates 8.4), slower than a bike (10) |
+| Seeing it | Like cattle: from 45 m on the ground, from 130 m on a watchtower or a zeppelin. The horn of a watchtower blown at it says in the guild chat which bull it is, and where |
+| Sizes | Small, big and giant, as 4 : 3 : 2. Meant for 1, 2 and 5 pairs |
+| Bringing it down | 8, 20 or 60 arrows in it at the same time. Each falls out after as long as its weapon needs for 17 shots (31 s for a bow), so one archer never has more than 17 in it. Stones and blades do nothing |
+| Aiming | An arrow shot within 14 m of it and at most 2.2 m off the line (more for a bigger one) flies right at it, and harms nobody else |
+| In its way | It pushes people aside, without harm |
+| Meat | 2, 4 or 10 pieces around it, for 90 s. Hold `E` for 10 s, on foot: 300 coins (×1). Only one person can cut a piece at a time |
+| Bots | `src/sim/hunter.ts`. See *Hunting bulls* in `docs/how-the-ais-work.md` |
+| Playtest | `Bull chase` in the Playtests menu |
+
 ## Keep-up
 
 Another sport game. Six keep-up fields stand on open grass (as many as shoot spots), each marked by a post
@@ -577,7 +594,7 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 | --- | --- |
 | The tower | 300 coins, no upkeep, and lightning does it no harm (`src/buildings/watchtower.ts`, `src/sim/rules/lookouts.ts`). Its deck is 11 m up, over the trees, with room for 2. X climbs up and down, 2 s each, for anyone but nobles. 3 hits bring it down: who is on it drops to the ground unharmed, and a devil gets +100 |
 | Binoculars | E on the deck. They reach 150 m, also through haze, but show only about 20° at a time. Flowers, deer, pigeons, mushrooms and totems in them are seen too. Sneaking players still cannot be spotted from further than 60 m |
-| Marks | What a lookout has in the binoculars is marked on the map tables of the town within 45 m of the tower, where it was last seen, and fades out in 60 s (`MARK_SECONDS`): players (a dot with their name), flowers, deer, cattle, mushrooms and totems. (Pigeon shoots, golf, keep-up fields and the magnet are on every map anyway.) Not behind tree crowns, boulders or hills, nor sneaking unseen. Skeletons get no name. Whoever the lookout is, and whoever looks at the table |
+| Marks | What a lookout has in the binoculars is marked on the map tables of the town within 45 m of the tower, where it was last seen, and fades out in 60 s (`MARK_SECONDS`): players (a dot with their name), flowers, deer, cattle, bulls and their meat, mushrooms and totems. (Pigeon shoots, golf, keep-up fields and the magnet are on every map anyway.) Not behind tree crowns, boulders or hills, nor sneaking unseen. Skeletons get no name. Whoever the lookout is, and whoever looks at the table |
 | The horn | F or click with the binoculars up: heard 170 m around, and a red flare stands for 25 s over the spot looked at. Everyone sees the flare. Every 15 s for each tower. Maps do not show it |
 | The glint | Whoever is in the binoculars sees them glint |
 | Fighting | The deck is a place to shoot from. Blades do not reach it from below, only from someone else on it. A slingshot stone makes a lookout drop the binoculars |
@@ -600,11 +617,12 @@ Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`
 | --- | --- | --- |
 | Runner boots | free, the default | Sprint as usual, but stamina comes back only while standing still (1 s of sprint per second) |
 | Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
-| Skates | 40 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Fast skaters trample flowers and scare pigeons like sprinters |
+| Skates | 125 | For roads. No sprinting: on a road they get up to twice walking speed in 1.5 s, on top of the 25% a road gives, and bends cost nothing. Off the road 75% of walking speed. Fast skaters trample flowers and scare pigeons like sprinters |
+| Seven-league boots | 125 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Going fast tramples flowers and scares pigeons, as on skates |
 | Quiet boots | 40 | Sneaking goes at full walking speed, for 0.5 s of stamina per second. Stamina comes back at 0.3 s per second, moving or not, but never while sneaking |
 
 Everyone can see what you wear (`src/render/boots.ts`): brown lace-ups, orange boots with little wings, roller skates, ridden with
-long gliding strokes, or dark boots on a lavender fleece sole. Shoes bought at a shop go over the boots, but the wings, wheels and fleece still show. Sprint boots also show how tired
+long gliding strokes, wine-red boots with wide golden-rimmed tops that go in great leaps, or dark boots on a lavender fleece sole. Shoes bought at a shop go over the boots, but the wings, wheels, wide tops and fleece still show. Sprint boots also show how tired
 you are: the emptier the bar, the redder the cheeks and the more sweat, and you bend over panting until it is full.
 
 Bots play in runner boots.

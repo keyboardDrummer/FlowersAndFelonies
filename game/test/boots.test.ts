@@ -5,10 +5,11 @@ import {
   Boot,
   BOOT_LIFE,
   bootSpec,
+  LEAGUE_START,
+  LEAGUE_TOP,
   PLAIN_REGEN,
   PLAIN_STAMINA,
   SKATE_START,
-  SKATE_TOP,
   WINDED_SPEED,
 } from '../src/sim/boots';
 import { sprintSpeed, staminaMax, WALK_SPEED } from '../src/sim/skills';
@@ -118,22 +119,31 @@ describe('boots', () => {
     expect(sprintSpeed(build)).toBeGreaterThan(WALK_SPEED);
   });
 
-  it('skates: speed builds going straight, and a turn loses it', () => {
+  it('skates: off the road slower than walking, however long you keep going', () => {
     const { sim, a } = setup();
     wear(a, 'skates');
-    hold(sim, a, { move: north, sprint: true }, 0.5);
+    hold(sim, a, { move: north, sprint: true }, 5);
     expect(a.sprinting).toBe(false); // no sprinting on skates
+    expect(a.glide).toBe(0);
+    expect(Math.hypot(a.vel.x, a.vel.z)).toBeLessThan(WALK_SPEED * SKATE_START * 1.16); // (a little faster downhill)
+  });
+
+  it('seven-league boots: speed builds going straight, and a turn loses it', () => {
+    const { sim, a } = setup();
+    wear(a, 'league');
+    hold(sim, a, { move: north, sprint: true }, 0.5);
+    expect(a.sprinting).toBe(false); // no sprinting in them
     expect(Math.hypot(a.vel.x, a.vel.z)).toBeLessThan(WALK_SPEED); // slower than walking at first
     hold(sim, a, { move: north }, 5);
     const top = Math.hypot(a.vel.x, a.vel.z);
     expect(top).toBeGreaterThan(sprintSpeed(build));
-    expect(top).toBeLessThan(WALK_SPEED * SKATE_TOP + 0.1);
+    expect(top).toBeLessThan(WALK_SPEED * LEAGUE_TOP + 0.1);
     expect(sim.isRushing(a)).toBe(true); // tramples and startles like a sprinter
     // A right-angle turn: back to slower than walking.
     hold(sim, a, { move: v(1, 0) }, 0.5);
     expect(a.glide).toBeLessThan(0.15);
     expect(Math.hypot(a.vel.x, a.vel.z)).toBeLessThan(WALK_SPEED);
-    expect(Math.hypot(a.vel.x, a.vel.z)).toBeGreaterThan(WALK_SPEED * SKATE_START - 0.3);
+    expect(Math.hypot(a.vel.x, a.vel.z)).toBeGreaterThan(WALK_SPEED * LEAGUE_START - 0.3);
   });
 
   it('are bought at a cobbler, next to a weapon, and lost on death', () => {

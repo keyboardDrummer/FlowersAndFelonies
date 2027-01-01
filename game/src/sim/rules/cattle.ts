@@ -180,7 +180,7 @@ export class CattleRules extends OnSim {
   startDrove(this: Sim, strip: number, stops?: Vec2[]): Drove | undefined {
     const { world: w, droveRng: rng } = this;
     this.droveAt.set(strip, this.time + DROVE_MAX + DROVE_EVERY); // (set again when it is gone)
-    const route = stops ?? this.droveStops(strip);
+    const route = stops ?? this.routeAcross(rng, strip, STOPS, () => rng.range(-0.2, 0.2));
     const drove: Drove = { id: this.nextDroveId++, stops: route, since: this.time, town: null, home: 0, drovers: {}, owed: {} };
     const way = heading(sub(route[1], route[0]));
     const nervous = rng.range(NERVOUS.min, NERVOUS.max);
@@ -192,19 +192,19 @@ export class CattleRules extends OnSim {
     return drove;
   }
 
-  /** From the north shore of a strip to the south shore, or the other way: past the towns, not through them. */
-  private droveStops(this: Sim, strip: number): Vec2[] {
-    const { world: w, droveRng: rng } = this;
+  /** From the north shore of a strip to the south shore, or the other way: past the towns, not through them. `aside`: how far from the middle each stop is (share of the width). */
+  routeAcross(this: Sim, rng: Rng, strip: number, stops: number, aside: (stop: number) => number): Vec2[] {
+    const { world: w } = this;
     const H = w.halfZ - SHORE;
     const south = rng.next() < 0.5;
     const middle = w.middleOf(strip).x;
     const towns = this.shacks.filter((s) => s.kind === 'town').map((s) => s.pos);
-    return Array.from({ length: STOPS }, (_, i) => {
-      const z = (-H + (2 * H * i) / (STOPS - 1)) * (south ? 1 : -1);
+    return Array.from({ length: stops }, (_, i) => {
+      const z = (-H + (2 * H * i) / (stops - 1)) * (south ? 1 : -1);
       let best = v(middle, z);
       let most = -Infinity;
       for (let k = 0; k < 12; k++) {
-        const p = w.findLand(rng, v(middle + rng.range(-0.2, 0.2) * w.stripWidth, z), 0, 8);
+        const p = w.findLand(rng, v(middle + aside(i) * w.stripWidth, z), 0, 8);
         const people = i === 0 ? Math.min(COMES_UNSEEN, ...this.players.map((q) => dist(q.pos, p))) : COMES_UNSEEN;
         const room = Math.min(STOP_ROOM, ...towns.map((t) => dist(t, p)), ...this.shacks.map((s) => dist(s.pos, p) * 2));
         if (room + people <= most) continue;
@@ -400,7 +400,8 @@ export class CattleRules extends OnSim {
     });
   }
 
-  private moveCow(this: Sim, c: Cow, dt: number) {
+  /** Moves a cow on, or a bull: along the bank, around trees and houses, and through a fence only when it runs. */
+  moveCow(this: Sim, c: Pick<Cow, 'pos' | 'vel'> & { state: Cow['state'] | 'run' }, dt: number) {
     if (!c.vel.x && !c.vel.z) return;
     const w = this.world;
     const step = scale(c.vel, dt);
@@ -425,9 +426,9 @@ export class CattleRules extends OnSim {
       const on = onFence(f, pos);
       const crosses = crossesFence(f, from, pos);
       if (!crosses && dist(on, pos) >= COW_RADIUS) continue;
-      if (c.state === 'bolt' || c.state === 'wild') {
+      if (c.state !== 'roam') {
         this.fences.splice(i, 1);
-        this.log('fence', 'A cow ran through a fence', 'bad', [], on);
+        this.log('fence', c.state === 'run' ? 'A bull ran through a fence' : 'A cow ran through a fence', 'bad', [], on);
         continue;
       }
       // Back to the side it came from.

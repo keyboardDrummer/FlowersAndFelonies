@@ -156,7 +156,7 @@ describe('marks on map tables', () => {
   function town() {
     const s = setup();
     // (Nothing else to see.)
-    for (const list of [s.sim.totems, s.sim.deer, s.sim.mushrooms, s.sim.flowers, s.sim.cattle]) list.length = 0;
+    for (const list of [s.sim.totems, s.sim.deer, s.sim.mushrooms, s.sim.flowers, s.sim.cattle, s.sim.bulls, s.sim.meats]) list.length = 0;
     const { sim, tower, ann, bea } = s;
     const square = sim.placeShack('town', add(tower.pos, v(0, 12)), 0, ann);
     const table = sim.placeShack('crystal', add(tower.pos, v(0, 20)), 0, ann);
@@ -202,13 +202,15 @@ describe('marks on map tables', () => {
     sim.mushrooms.push(thing({ state: 'growing', grewAt: 0 }) as Sim['mushrooms'][number]);
     sim.deer.push(thing({ state: 'graze' }) as Sim['deer'][number]);
     sim.cattle.push(thing({ state: 'walk' }) as Sim['cattle'][number]);
+    sim.bulls.push(thing({ state: 'run' }) as Sim['bulls'][number], thing({ id: 901, state: 'dead' }) as Sim['bulls'][number]);
+    sim.meats.push(thing({ until: 1e9 }) as Sim['meats'][number]);
     ann.ride = { ...ann.ride!, spying: true };
     ann.facing = heading(sub(at, ann.pos));
     sim.markCheckAt = 0;
     sim.stepMarks();
     const games = sim.marksOn(table).filter((m) => m.kind !== 'player');
-    expect(games.map((m) => `${m.kind} ${m.of}`)).toEqual(['flower 900', 'deer 900', 'cow 900', 'mushroom 900', 'totem 900']);
-    expect([games[0].color, games[4].totem]).toEqual([0xff0000, 'survival']);
+    expect(games.map((m) => `${m.kind} ${m.of}`)).toEqual(['flower 900', 'deer 900', 'cow 900', 'bull 900', 'meat 900', 'mushroom 900', 'totem 900']);
+    expect([games[0].color, games.at(-1)!.totem]).toEqual([0xff0000, 'survival']);
     expect(games.every((m) => dist(m.pos, at) < 0.01)).toBe(true);
   });
 
