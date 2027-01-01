@@ -431,7 +431,8 @@ which the numbers are.
 | --- | --- | --- | --- |
 | Fighting wolves | 0 | 8 | Only others can free you, and you can die |
 | Keep-up, herding, bulls, cattle | 1 | 0 | Everyone who helps is paid |
-| Flowers, pigeons | 5 | 0 | You play for yourself, from a shared supply |
+| Flowers | 4 | 0 | You pick for yourself, and there are often enough for everyone |
+| Pigeons | 6 | 0 | You shoot for yourself, but at the same pigeons as the others |
 | Golf | 8 | 0 | Fixed prizes, and the first takes the best |
 | Mushrooms | 9 | 0 | Only one player gets each |
 | Trade | 6 | 4 | Bringing crates is honest work, but you can be robbed |

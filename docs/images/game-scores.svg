@@ -39,9 +39,11 @@
 <circle cx="64.0" cy="170.4" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
 <text x="77.0" y="175.4" text-anchor="start" fill="#1b2a14" font-weight="600">Fighting wolves</text>
 <circle cx="139.6" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
-<text x="119.6" y="569.0" text-anchor="start" fill="#1b2a14" font-weight="600">Keep-up, herding, bulls, cattle</text>
-<circle cx="442.0" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
-<text x="442.0" y="569.0" text-anchor="middle" fill="#1b2a14" font-weight="600">Flowers, pigeons</text>
+<text x="64.6" y="569.0" text-anchor="start" fill="#1b2a14" font-weight="600">Keep-up, herding, bulls, cattle</text>
+<circle cx="366.4" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="366.4" y="569.0" text-anchor="middle" fill="#1b2a14" font-weight="600">Flowers</text>
+<circle cx="517.6" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="517.6" y="569.0" text-anchor="middle" fill="#1b2a14" font-weight="600">Pigeons</text>
 <circle cx="668.8" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
 <text x="668.8" y="569.0" text-anchor="middle" fill="#1b2a14" font-weight="600">Golf</text>
 <circle cx="744.4" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>

@@ -12,7 +12,8 @@ const DIR = new URL('../../docs/images/', import.meta.url);
 const GAMES = [
   ['Fighting wolves', 0, 8, 'r', 'Only others can free you, and you can die'],
   ['Keep-up, herding, bulls, cattle', 1, 0, 'u', 'Everyone who helps is paid'],
-  ['Flowers, pigeons', 5, 0, 'u', 'You play for yourself, from a shared supply'],
+  ['Flowers', 4, 0, 'u', 'You pick for yourself, and there are often enough for everyone'],
+  ['Pigeons', 6, 0, 'u', 'You shoot for yourself, but at the same pigeons as the others'],
   ['Golf', 8, 0, 'u', 'Fixed prizes, and the first takes the best'],
   ['Mushrooms', 9, 0, 'r', 'Only one player gets each'],
   ['Trade', 6, 4, 'r', 'Bringing crates is honest work, but you can be robbed'],
@@ -63,7 +64,7 @@ function scatter() {
   for (const [name, c, d, side] of GAMES) {
     const X = x(c), Y = y(d);
     out.push(`<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="7" fill="${DOT}" stroke="#fff" stroke-width="2"/>`);
-    out.push(side === 'u' ? text(c === 1 ? X - 20 : X, Y - (d ? 14 : 19), name, c === 1 ? 'start' : 'middle') : text(X + (side === 'r' ? 13 : -13), Y + 5, name, side === 'r' ? 'start' : 'end'));
+    out.push(side === 'u' ? text(c === 1 ? X - 75 : X, Y - (d ? 14 : 19), name, c === 1 ? 'start' : 'middle') : text(X + (side === 'r' ? 13 : -13), Y + 5, name, side === 'r' ? 'start' : 'end'));
   }
   const behind = [];
   for (const z of zones) {
