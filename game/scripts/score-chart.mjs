@@ -1,10 +1,10 @@
 /**
  * Draws the charts of balanceGuide.md, "Competition and danger": where every game is, where every zone should be, and how the time
- * in each zone should divide. These are intentions, not measurements. Run it from game/ after changing the numbers below:
+ * in each zone should divide (two charts, and the table in the guide). These are intentions, not measurements. Run it from game/ after changing the numbers below:
  *
  *   node scripts/score-chart.mjs            (--json prints the numbers instead)
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const DIR = new URL('../../docs/images/', import.meta.url);
 
@@ -28,24 +28,48 @@ const GAMES = [
   ['Devil quest', 9, 10, 'l', 'Killing for coins, often in a pack'],
   ['Duel', 10, 10, 'r', 'The winner takes from the loser'],
 ];
-/** How a zone should be: name, competition and danger (from, to), and the % of time by danger and by cooperation (see SPLITS). */
+/** Where a zone should be: name, competition and danger (from, to). */
 const ZONES = [
-  ['Meadows', [2, 3], [0, 0], [100, 0, 0], [50, 50, 0]],
-  ['Blooming Desert', [2, 3], [3.7, 4.7], [60, 0, 40], [60, 40, 0]],
-  ['Fire Jungle', [2, 3], [5, 6], [50, 0, 50], [60, 40, 0]],
-  ['Goldwood', [4.5, 5.5], [0, 0], [100, 0, 0], [25, 40, 35]],
-  ['Midland', [4.5, 5.5], [3.7, 4.7], [40, 20, 40], [40, 5, 55]],
-  ['Ashlands', [4.5, 5.5], [5, 6], [30, 20, 50], [40, 5, 55]],
-  ['Snowfields', [7, 8], [0, 0], [100, 0, 0], [0, 30, 70]],
-  ['Frost Canyons', [7, 8], [3.7, 4.7], [35, 25, 40], [0, 15, 85]],
-  ['Frozen Hell', [7, 8], [5, 6], [25, 25, 50], [0, 15, 85]],
+  ['Meadows', [2, 3], [0, 0]], ['Blooming Desert', [2, 3], [3.7, 4.7]], ['Fire Jungle', [2, 3], [5, 6]],
+  ['Goldwood', [4.5, 5.5], [0, 0]], ['Midland', [4.5, 5.5], [3.7, 4.7]], ['Ashlands', [4.5, 5.5], [5, 6]],
+  ['Snowfields', [7, 8], [0, 0]], ['Frost Canyons', [7, 8], [3.7, 4.7]], ['Frozen Hell', [7, 8], [5, 6]],
+];
+/** The % of playing time each game should take in each zone (in the order above): name, its dot in GAMES, its parts in SPLITS, and the shares. */
+const TIME = [
+  ['Flowers', 'Flowers', 'Safe', 'Solo', [35, 30, 30, 25, 3, 3, 15, 6, 6]],
+  ['Pigeons', 'Pigeons', 'Safe', 'Solo', [15, 10, 10, 15, 2, 2, 15, 9, 9]],
+  ['Keep-up', 'Keep-up', 'Safe', 'Cooperative', [17, 8, 4, 13, 12, 9, 0, 0, 0]],
+  ['Herding', 'Keep-up', 'Safe', 'Cooperative', [18, 7, 3, 12, 12, 8, 0, 0, 0]],
+  ['Bull chase', 'Keep-up', 'Safe', 'Cooperative', [10, 0, 0, 0, 0, 0, 0, 0, 0]],
+  ['Driving cattle', 'Keep-up', 'Safe', 'Cooperative', [5, 5, 3, 0, 6, 5, 0, 0, 0]],
+  ['Golf', 'Golf', 'Safe', 'Competitive', [0, 0, 0, 30, 4, 2, 60, 15, 7]],
+  ['Mushrooms', 'Mushrooms', 'Safe', 'Competitive', [0, 0, 0, 5, 1, 1, 10, 5, 3]],
+  ['Pickpocketing', 'Pickpocketing', 'Risky', 'Competitive', [0, 0, 0, 0, 10, 9, 0, 13, 14]],
+  ['Telekleptomania', 'Telekleptomania', 'Risky', 'Competitive', [0, 0, 0, 0, 5, 5, 0, 7, 5]],
+  ['Trade', 'Trade', 'Risky', 'Competitive', [0, 0, 0, 0, 5, 6, 0, 5, 5]],
+  ['Bone curse', 'Bone curse', 'Risky', 'Competitive', [0, 0, 0, 0, 0, 0, 0, 0, 1]],
+  ['Fighting wolves', 'Fighting wolves', 'Dangerous', 'Cooperative', [0, 40, 50, 0, 10, 18, 0, 0, 0]],
+  ['Devil quests', 'Devil quest', 'Dangerous', 'Competitive', [0, 0, 0, 0, 8, 9, 0, 14, 20]],
+  ['Angel quests', 'Angel quest', 'Dangerous', 'Competitive', [0, 0, 0, 0, 7, 9, 0, 7, 0]],
+  ['Nobility and gangs', 'Nobility', 'Dangerous', 'Competitive', [0, 0, 0, 0, 6, 4, 0, 8, 13]],
+  ['Guarding, defending a village', 'Guarding', 'Dangerous', 'Competitive', [0, 0, 0, 0, 2, 3, 0, 1, 6]],
+  ['Revenge, kill contracts', 'Revenge', 'Dangerous', 'Competitive', [0, 0, 0, 0, 3, 2, 0, 4, 5]],
+  ['Duels', 'Duel', 'Dangerous', 'Competitive', [0, 0, 0, 0, 2, 2, 0, 3, 3]],
+  ['Robbing crates', 'Robbing', 'Dangerous', 'Competitive', [0, 0, 0, 0, 1, 2, 0, 2, 2]],
+  ['Law', 'Nobility', 'Dangerous', 'Competitive', [0, 0, 0, 0, 1, 1, 0, 1, 1]],
 ];
 /** The two ways to divide the time: each part with its color, and that of the text on it. */
 const SPLITS = [
   ['By danger', [['Safe', '#f6d3e0', '#1b2a14'], ['Risky', '#d9699b', '#1b2a14'], ['Dangerous', '#8a0d43', '#fff']]],
   ['By cooperation', [['Cooperative', '#1f5fa8', '#fff'], ['Solo', '#d5d8d2', '#1b2a14'], ['Competitive', '#d97a1c', '#1b2a14']]],
 ];
-const zones = ZONES.map(([name, competition, danger, ...splits]) => ({ name, competition, danger, splits }));
+const zones = ZONES.map(([name, competition, danger], z) => {
+  const sum = (f) => TIME.reduce((a, t) => a + f(t) * t[4][z], 0);
+  const score = (i) => sum((t) => GAMES.find((g) => g[0].startsWith(t[1]))[i]) / 100;
+  if (sum(() => 1) !== 100) throw new Error(`The games in ${name} take ${sum(() => 1)}% of the time`);
+  const splits = SPLITS.map(([, parts], i) => parts.map(([part]) => sum((t) => (t[2 + i] === part ? 1 : 0))));
+  return { name, competition, danger, splits, scores: [score(1), score(2)].map((x) => Number(x.toFixed(1))) };
+});
 
 const INK = '#1b2a14', MUTED = '#5a6a50', DOT = '#b8125a', ZONE = '#1f5fa8';
 const text = (x, y, s, anchor = 'start', fill = INK, weight = 600) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" fill="${fill}" font-weight="${weight}">${s}</text>`;
@@ -100,8 +124,15 @@ function bars() {
   return svg(W, TOP + 9 * ROW + 28 + 4, 'How the time in each zone should divide, by danger and by cooperation', out);
 }
 
-if (process.argv.includes('--json')) console.log(JSON.stringify({ GAMES, zones, SPLITS }));
+if (process.argv.includes('--json')) console.log(JSON.stringify({ GAMES, zones, SPLITS, TIME }));
 else {
   writeFileSync(new URL('game-scores.svg', DIR), scatter());
   writeFileSync(new URL('zone-time.svg', DIR), bars());
+  const guide = new URL('../../balanceGuide.md', import.meta.url);
+  const row = (cells) => `| ${cells.join(' | ')} |\n`;
+  const table = row(['%', ...zones.map((z) => z.name)]) + row(Array(10).fill('---')) + TIME.map((t) => row([t[0], ...t[4].map((n) => n || '')])).join('');
+  const marks = /(<!-- zone-time -->\n)[^]*?(<!-- \/zone-time -->)/;
+  const was = readFileSync(guide, 'utf8');
+  if (!marks.test(was)) throw new Error('balanceGuide.md has no place for the table');
+  writeFileSync(guide, was.replace(marks, (_, from, to) => from + table + to));
 }

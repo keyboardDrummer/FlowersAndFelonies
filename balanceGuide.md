@@ -427,6 +427,44 @@ in each zone* in `designerGuide.md`). How cooperative a zone is, is a proposal. 
 games are fighting wolves, which bots hardly do yet (0.3% of their time in games of 8 minutes, 2027-01-01). Draw the charts with `node scripts/score-chart.mjs`, in
 which the numbers are.
 
+The same for each game (proposed, 2027-01-01). An empty cell is a game that is not meant to be played there:
+
+<!-- zone-time -->
+| % | Meadows | Blooming Desert | Fire Jungle | Goldwood | Midland | Ashlands | Snowfields | Frost Canyons | Frozen Hell |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Flowers | 35 | 30 | 30 | 25 | 3 | 3 | 15 | 6 | 6 |
+| Pigeons | 15 | 10 | 10 | 15 | 2 | 2 | 15 | 9 | 9 |
+| Keep-up | 17 | 8 | 4 | 13 | 12 | 9 |  |  |  |
+| Herding | 18 | 7 | 3 | 12 | 12 | 8 |  |  |  |
+| Bull chase | 10 |  |  |  |  |  |  |  |  |
+| Driving cattle | 5 | 5 | 3 |  | 6 | 5 |  |  |  |
+| Golf |  |  |  | 30 | 4 | 2 | 60 | 15 | 7 |
+| Mushrooms |  |  |  | 5 | 1 | 1 | 10 | 5 | 3 |
+| Pickpocketing |  |  |  |  | 10 | 9 |  | 13 | 14 |
+| Telekleptomania |  |  |  |  | 5 | 5 |  | 7 | 5 |
+| Trade |  |  |  |  | 5 | 6 |  | 5 | 5 |
+| Bone curse |  |  |  |  |  |  |  |  | 1 |
+| Fighting wolves |  | 40 | 50 |  | 10 | 18 |  |  |  |
+| Devil quests |  |  |  |  | 8 | 9 |  | 14 | 20 |
+| Angel quests |  |  |  |  | 7 | 9 |  | 7 |  |
+| Nobility and gangs |  |  |  |  | 6 | 4 |  | 8 | 13 |
+| Guarding, defending a village |  |  |  |  | 2 | 3 |  | 1 | 6 |
+| Revenge, kill contracts |  |  |  |  | 3 | 2 |  | 4 | 5 |
+| Duels |  |  |  |  | 2 | 2 |  | 3 | 3 |
+| Robbing crates |  |  |  |  | 1 | 2 |  | 2 | 2 |
+| Law |  |  |  |  | 1 | 1 |  | 1 | 1 |
+<!-- /zone-time -->
+
+What is behind it:
+
+- In Frozen Hell devils (with guarding and defending) take twice the time of nobles and gangs, and the bone curse at most 1%: both decided.
+- Telekleptomania is small. Its magnet stays where it is (decided, 2027-01-01), and stealing three times as much did not make bots like it.
+- The Ashlands are about angels against devils, so those are the biggest games there after the wolves.
+- Flowers lean to cooperative and pigeons to competitive, so there are more flowers than pigeons in the cooperative zones, and not in the competitive ones.
+- Bull chases are only in the Meadows, which have the only bulls.
+
+The scores of the games:
+
 | Game | Competition | Danger | Why |
 | --- | --- | --- | --- |
 | Fighting wolves | 0 | 8 | Only others can free you, and you can die |
