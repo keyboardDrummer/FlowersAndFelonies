@@ -37,7 +37,7 @@ import { botProfiles } from '../src/sim/roster';
 import { towerRide } from '../src/sim/rules/lookouts';
 import { emptyInput, Player, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
-import { MIXED, zoneOf } from '../src/sim/zones';
+import { MIXED, zoneOf, ZONES } from '../src/sim/zones';
 import { statusLine } from '../src/statusLine';
 
 const quiet = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, golf: 0, storms: [], totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
