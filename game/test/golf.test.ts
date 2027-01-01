@@ -147,14 +147,15 @@ describe('golf: the ball', () => {
 });
 
 describe('golf: a hole', () => {
-  it('has a flag 100 to 150 m from a tee on dry ground, in every zone', () => {
-    for (const z of ZONES) {
+  it('has a flag 100 to 150 m from a tee on dry ground, in every zone with golf', () => {
+    for (const z of ZONES.filter((x) => x.games.golf)) {
       const sim = new Sim(new World(11, undefined, zoneOf(z.id)), 4);
-      expect(sim.golfCourses).toHaveLength(1);
-      const [c] = sim.golfCourses;
-      expect(dist(c.tee, c.flag)).toBeGreaterThanOrEqual(GOLF_MIN);
-      expect(dist(c.tee, c.flag)).toBeLessThanOrEqual(GOLF_MAX);
-      for (const p of [c.tee, c.flag]) expect(sim.world.blocked(p)).toBe(false);
+      expect(sim.golfCourses).toHaveLength(z.games.golf!);
+      for (const c of sim.golfCourses) {
+        expect(dist(c.tee, c.flag)).toBeGreaterThanOrEqual(GOLF_MIN);
+        expect(dist(c.tee, c.flag)).toBeLessThanOrEqual(GOLF_MAX);
+        for (const p of [c.tee, c.flag]) expect(sim.world.blocked(p)).toBe(false);
+      }
     }
   });
 
@@ -210,7 +211,7 @@ describe('golf: a hole', () => {
   });
 
   it(`pays more in the more dangerous zones, like any competitive safe game`, () => {
-    const [start, average, warzone] = ZONES.map((z) => new Sim(new World(11, undefined, zoneOf(z.id)), 4)).map((sim) => sim.payAt(sim.golfCourses[0].flag).golf);
+    const [start, average, warzone] = ['goldwood', 'average', 'warzone'].map((id) => new Sim(new World(11, undefined, zoneOf(id)), 4)).map((sim) => sim.payAt(sim.golfCourses[0].flag).golf);
     expect(start).toEqual(GOLF_PAY);
     expect(average[0]).toBeGreaterThan(start[0]);
     expect(warzone[0]).toBeGreaterThan(average[0]);

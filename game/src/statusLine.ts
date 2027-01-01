@@ -5,6 +5,7 @@
  * situation always gives the same line. Why, how far exactly and the exceptions are in the manual: every line names the
  * part of it that tells more, and H opens it there.
  */
+import { BULLS, MEAT_SECONDS, running } from './sim/bull';
 import { Cow, COW_CROWDS, drivable } from './sim/cattle';
 import { CHALLENGE_BALL_TEAM, CHALLENGE_HERD_TEAM, CHALLENGE_PAY } from './sim/challenge';
 import { bonesText } from './bones';
@@ -88,6 +89,8 @@ function activity(sim: Sim, me: Player): StatusLine {
   if (crate) return crateLine(sim, me, crate);
   const wagon = sim.wagonOf(me);
   if (wagon) return wagonLine(sim, me, wagon);
+  const bull = bullLine(sim, me);
+  if (bull) return bull;
   const cattle = cattleLine(sim, me);
   if (cattle) return cattle;
   // Sneaking up on deer: when to move and when to keep still matters more than what else is around.
@@ -258,6 +261,23 @@ function deerLine(sim: Sim, me: Player): StatusLine | null {
   if (unaware && me.sneaking && herd.some((d) => deerWatches(d, me, hard))) return say(`<b class="deer">Don't move!</b> A deer looks your way`);
   if (unaware && me.sneaking && near <= DEER_SIGHT) return say(`<b class="deer">Go on!</b> They have their backs to you`, `${near} m`);
   return say(`${deer} ${near} m`, hard ? `surround them with ${CHALLENGE_HERD_TEAM}` : 'surround them with 3, or sneak up: <kbd>C</kbd>');
+}
+
+/** A bull on the run, or its meat: what you can do about it from where you are. */
+function bullLine(sim: Sim, me: Player): StatusLine | null {
+  const say = (...parts: string[]) => line('sports', 'bulls', ...parts);
+  const b = sim.bulls.find((x) => running(x) && sim.noticesCow(me, x));
+  if (b) {
+    const spec = BULLS[b.size];
+    const name = `<b class="cattle">${spec.name[0].toUpperCase()}${spec.name.slice(1)}</b>`;
+    const arrows = `<b>${b.arrows.length} of ${spec.arrows}</b> arrows in it`;
+    if (sim.onLookout(me)) return say(name, whereFrom(me, b.pos), 'blow the horn, <kbd>F</kbd>');
+    if (!sim.bike(me.ride?.vehicle ?? -1)) return say(name, whereFrom(me, b.pos), 'faster than you: get a bike');
+    return say(name, me.ride!.seat === 'driver' ? 'ride beside it' : 'shoot from close by', arrows);
+  }
+  const meat = me.ghost ? [] : sim.meats.filter((m) => dist(me.pos, m.pos) < 30);
+  if (!meat.length) return null;
+  return say('<b class="cattle">Meat</b>', `${meat.length} left`, me.ride ? 'get off the bike: <kbd>X</kbd>' : `hold <kbd>E</kbd> for ${MEAT_SECONDS} s`, `<b>+${sim.payAt(meat[0].pos).meat}</b> each`);
 }
 
 /** Around a herd of cattle, or seeing one from a tower: where it is, or where to drive it. */

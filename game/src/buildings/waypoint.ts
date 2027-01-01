@@ -82,6 +82,7 @@ export const waypoint = building({
     <h4 id="roads">Roads</h4>
     <ul>
       <li>Everyone alive is <b>${pct(ROAD_SPEED - 1)} faster on a road</b>, on foot and by bike, whoever built it. Not while sneaking.</li>
+      <li><b>Skates</b>, from a cobbler, are made for roads: nothing on foot is faster there (see <i>Skills</i>).</li>
       <li>Roads run between <b>waypoints</b>. A waypoint costs ${WAYPOINT_COST} coins, and each road from it to a waypoint that is there already
       costs <b>${ROAD_METER_COST} coin${ROAD_METER_COST === 1 ? '' : 's'} a meter</b> on top, so a road twice as long costs twice as much. A road spans at most ${ROAD_MAX} m.</li>
       <li>While you place one, every waypoint in reach shows a digit and the price of a road to it: press the digit to turn that road on or off.

@@ -10,7 +10,7 @@ export const isPos = (x: unknown): x is Vec2 => Number.isFinite((x as Vec2 | und
 // ---- the edges of the map ----------------------------------------------------
 // The map is an island: it ends in the sea on every side (see World), and nothing leaves it. Its middle is x = 0, z = 0.
 
-// The two sizes may differ: a mixed world is longer east-west than north-south.
+// The two sizes may differ: a world may be longer one way than the other.
 let halfX = Infinity;
 let halfZ = Infinity;
 

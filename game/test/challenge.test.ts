@@ -55,11 +55,12 @@ const press = (sim: Sim, p: Player) => {
 };
 
 describe('a challenge totem', () => {
-  it('stands in every zone, each with a keep-up post around it', () => {
+  it('stands in every zone with keep-up, each with a post around it', () => {
     for (const world of WORLDS) {
       const sim = new Sim(new World(7, undefined, zoneOf(world.id)), 7);
       const totems = sim.totems.filter((t) => t.kind === 'challenge');
-      expect(totems.length).toBe((world.strips ?? [world]).reduce((n, z) => n + z.totems.challenge!, 0));
+      expect(totems.length).toBe((world.strips ?? [world]).reduce((n, z) => n + (z.totems.challenge ?? 0), 0));
+      for (const z of world.strips ?? [world]) expect(!!z.totems.challenge).toBe(z.games.ballFields! > 0);
       for (const t of totems) expect(sim.fields.some((f) => dist(f.arena.center, t.pos) <= CHALLENGE_RANGE)).toBe(true);
       expect(totems.some((t) => sim.challenged(t.pos))).toBe(false);
     }

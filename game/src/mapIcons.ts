@@ -70,6 +70,19 @@ export const ICONS = {
     { d: 'M-4 -3.6H4L6.6 -1.6L3.8 -0.4L3.2 6.4H-3.2L-3.8 -0.4L-6.6 -1.6Z' },
     { d: circle(-1.9, 0, 0.8) + circle(1.9, 0, 0.8) + circle(-1.3, 4.4, 0.7) + circle(1.3, 4.4, 0.7), color: DARK, inner: true },
   ],
+  // Broad, with its horns out to the sides, and a ring in its nose.
+  bull: [
+    { d: 'M-3 -3C-6.2 -2.6 -7 -4.6 -6.6 -7.2M3 -3C6.2 -2.6 7 -4.6 6.6 -7.2', line: 1.9 },
+    { d: 'M-4.4 -4.4H4.4L5.2 -0.4L3.2 2.4L2.8 5.4H-2.8L-3.2 2.4L-5.2 -0.4Z' },
+    { d: 'M-3.6 -1.8L-1 -0.4L-3 0.6ZM3.6 -1.8L1 -0.4L3 0.6Z', color: '#ff5a36', inner: true },
+    { d: circle(0, 5, 1.5), color: '#ffd23f', line: 0.9, inner: true },
+  ],
+  meat: [
+    { d: 'M1.6 1.6L5 5', line: 2.2 },
+    { d: circle(4.4, 6, 1.4) + circle(6, 4.4, 1.4), color: LIGHT },
+    { d: 'M-5.8 -0.6C-6.6 -4.6 -3.6 -7 -0.4 -6.2C3.4 -5.2 4.6 -0.8 2.6 1.6C0.4 4.2 -5 3.4 -5.8 -0.6Z' },
+    { d: circle(-1.6, -2, 1.5), color: '#f6d9c9', inner: true },
+  ],
   devil: [
     { d: 'M-5.6 -7.2C-5.6 -5 -5 -3.8 -3.4 -3.3C-1.4 -4.5 1.4 -4.5 3.4 -3.3C5 -3.8 5.6 -5 5.6 -7.2C7.6 -4.6 7.4 -2.2 5.4 -0.8C6.2 3.4 3.4 6.8 0 6.8C-3.4 6.8 -6.2 3.4 -5.4 -0.8C-7.4 -2.2 -7.6 -4.6 -5.6 -7.2Z' },
     { d: 'M-3.8 -0.8L-0.9 0.8L-3.2 1.8ZM3.8 -0.8L0.9 0.8L3.2 1.8ZM-2.4 3.8C-1 5 1 5 2.4 3.8Z', color: DARK, inner: true },
@@ -119,7 +132,7 @@ export type IconId = keyof typeof ICONS;
 
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
-  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', cow: '#f2ece0', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
+  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', cow: '#f2ece0', bull: '#8a4a34', meat: '#d9503f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
   devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff', challenge: '#c77dff',
 };
 /** One of these in a text. */

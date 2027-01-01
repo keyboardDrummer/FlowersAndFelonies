@@ -1,8 +1,8 @@
 import { escapeHtml, pct } from './buildings/format';
 import {
+  PLANNED_TOWN_GAP,
   TOWN_BOOST,
   TOWN_COST,
-  TOWN_GAP,
   TOWN_REACH,
 } from './sim/shacks';
 import { Player, Sim } from './sim/sim';
@@ -68,7 +68,7 @@ export class TownPanel {
       '<div class="head"><h2>Your town</h2><div class="purse"></div></div>' +
       `<label>Its name<input type="text" maxlength="${TOWN_NAME_MAX}" value="${escapeHtml(this.name)}"></label>` +
       '<p class="warn"></p>' +
-      `<p class="small">It stays as long as the town square stands. Every shop within ${TOWN_REACH} m earns its owner ${pct(TOWN_BOOST - 1)} more, and roads run to it. Town squares keep ${TOWN_GAP} m apart.</p>` +
+      `<p class="small">It stays as long as the town square stands. Every shop within ${TOWN_REACH} m earns its owner ${pct(TOWN_BOOST - 1)} more, and roads run to it. Town squares keep ${PLANNED_TOWN_GAP} m apart.</p>` +
       `<div class="row"><button data-do="place" class="buy">Choose a place · ◉ ${TOWN_COST}</button><button data-do="other">Another name</button><button data-do="close">Cancel</button></div>`;
     this.el.style.display = 'block';
     this.box.focus();

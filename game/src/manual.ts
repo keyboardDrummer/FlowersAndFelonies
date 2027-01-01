@@ -12,6 +12,7 @@ import {
 import { PRICE_MAX, PRICE_STEP, VILLAGE_SHOPS } from './sim/shops';
 import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
+import { ROAD_SPEED } from './buildings/waypoint';
 import { DECOR_COLORS, DECOR_MAX, DECORATIONS } from './sim/decorations';
 import { COMPOSITIONS } from './sim/decorator';
 import {
@@ -41,6 +42,9 @@ import {
   BOOT_LIFE,
   BOOT_WORN_SECONDS,
   bootSpec,
+  LEAGUE_RAMP,
+  LEAGUE_START,
+  LEAGUE_TOP,
   PLAIN_REGEN,
   PLAIN_STAMINA,
   QUIET_COST,
@@ -221,7 +225,16 @@ import {
 } from './sim/skills';
 
 import { releaseNotesHtml } from './version';
-import { GameType, MIXED, ZONES } from './sim/zones';
+import {
+  GameType,
+  GRID,
+  MIXED,
+  PLAY_NAMES,
+  PLAYS,
+  RISK_NAMES,
+  RISKS,
+  ZONES,
+} from './sim/zones';
 import { EMOTE_TEXT, EMOTES } from './sim/emotes';
 import { WARNING_SECONDS } from './sim/manners';
 import {
@@ -238,6 +251,17 @@ import {
   POINT_BLANK,
   POINT_BLANK_CALM,
 } from './sim/herding';
+import {
+  BULL_AIM,
+  BULL_EVERY,
+  BULL_SIZES,
+  BULLS,
+  COINS_PER_MEAT,
+  MEAT_LIES,
+  MEAT_SECONDS,
+  STUCK_SHOTS,
+  stuckFor,
+} from './sim/bull';
 import {
   COINS_PER_COW,
   COW_CROWDS,
@@ -293,6 +317,9 @@ import {
 } from './sim/storm';
 import { STATIONS } from './sim/tracks';
 import { KITE_LEG, KITE_REACH, KITE_STRING } from './sim/kites';
+
+/** One zone for each amount of danger: what games pay and how far it is back to life depend on that alone. */
+const PAY_ZONES = RISKS.map((risk) => ZONES.find((z) => z.risk === risk)!);
 
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
 const at = (rank: number): Skills => ({ sight: rank, sixthSense: rank, running: rank });
@@ -380,7 +407,7 @@ function sneakTimeline(): string {
 /** The types of games, and the ones there are of each. */
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
-  ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives'],
+  ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives, bull chases'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and nobility quests, duels'],
@@ -407,8 +434,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         Your browser may clear its data one day, so download a world you care about.</li>
         <li><b>Friends in a saved world</b> keep the link: it stays the same, and works whenever the host has the world open. In the same browser they are the same player again, where they left, with all they had.
         While they are away their buildings stay, their shops earn for them, and the upkeep comes out of their coins; when those run out, the shops fall apart.</li>
-        <li>Every AI player has a <b>favorite zone</b>, and plays only there and in the mixed world. The peaceful ones mostly like the Meadows,
-        the aggressive ones Frozen Hell, and Midland has some of all. The mixed world has the AI players of every zone, so more of them, and they mostly stay in their own square.</li>
+        <li>Every AI player has a <b>favorite zone</b>, and plays only there and in the full world. Team players mostly like the cooperative zones,
+        loners the competitive ones, and the more aggressive ones the dangerous ones. The full world has AI players of every zone, and they mostly stay in their own square.</li>
       </ul>
       <h4>Finding your way</h4>
       <ul>
@@ -416,7 +443,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         (or sense them, see <i>Quests</i>). Once found, a totem stays on your map until you come back and it has moved.</li>
         <li>After a game ends, its spot moves somewhere else.</li>
         <li>Streams, of water or lava, and canyons can only be crossed at bridges, and hills slow you down.</li>
-        <li>The Meadows and Frozen Hell each have one small <b>mountain</b>, where their streams spring: you can see it from afar, and it is on your map. You can walk over it, and so around the springs without a bridge, but it is steep. Midland has none: its canyons run from edge to edge, and a canyon is all around it.</li>
+        <li>The safe and the dangerous zones each have one small <b>mountain</b> (a volcano where it is dangerous), where their streams spring: you can see it from afar, and it is on your map. You can walk over it, and so around the springs without a bridge, but it is steep. The zones in between have none: their canyons run from edge to edge, and a canyon is around them where the others have the sea.</li>
         <li>The world has no edge: walk off one side and you come back in on the other.</li>
       </ul>
       <h4>Reading the screen</h4>
@@ -431,7 +458,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('flower')}Flowers: only the ones you can see right now, in their own colours. Their blooms are not on the map</li>
         <li>${iconTag('mushroom')}Mushroom: only while you are close to it. Remember where it grows</li>
         <li>${iconTag('deer')}Deer: only while you can see them</li>
-        <li>${iconTag('cow')}Cattle: only those within ${COW_SIGHT} m, or in your binoculars</li>
+        <li>${iconTag('cow')}Cattle: only those within ${COW_SIGHT} m, or in your binoculars. ${iconTag('bull')}A bull likewise, and ${iconTag('meat')}its meat</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
@@ -449,31 +476,39 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'zones',
     title: 'Zones',
     html: () => `
-      <p>There are three zones. On the start screen you choose one of them as a world of its own, or the mixed world that has all three,
-      for a public and for a private game. More risk, more reward: the further you dare to go, the more the same game pays.</p>
-      ${ZONES.map((z) => `<h4>${z.name}</h4><p>${z.blurb} <b>${z.danger}.</b></p>`).join('')}
-      <h4>The mixed world</h4>
-      <p>${MIXED.blurb} It is three squares of ${MIXED.halfSize! * 2} × ${MIXED.halfSize! * 2} m side by side, ${MIXED.halfSize! * 2 * MIXED.strips!.length} m east-west.
-      From west to east: Midland, Meadows, Midland, Frozen Hell. Together they are one long piece of land: around the Meadows and Frozen Hell is the sea, and around Midland a canyon. You start in the middle of the Meadows. Each square is its zone: its land, its games and what they pay, its
+      <p>There are nine zones: every combination of how players relate to each other, and how much they can lose. On the start screen you choose one
+      of them as a world of its own, or the <b>full world</b> that has all nine, for a public and for a private game. You can see where you are by looking around:</p>
+      <ul>
+        <li><b>The season</b> tells how players relate. <b>Spring</b>: cooperative, you do better together. <b>Winter</b>: competitive, what one wins another does not. <b>Autumn</b>: some of both.</li>
+        <li><b>The ground</b> tells the danger. <b>Water</b> in the streams: safe, nothing takes what you have. <b>Canyons</b> in red rock: risky, now and then you lose coins, your life or a shop. <b>Lava</b>: dangerous, expect to.</li>
+      </ul>
+      <table class="ranks-table">
+        <tr><th></th>${RISKS.map((r) => `<th>${RISK_NAMES[r]}</th>`).join('')}</tr>
+        ${PLAYS.map((play) => `<tr><th>${PLAY_NAMES[play]}</th>${GRID.filter((z) => z.play === play).map((z) => `<td>${z.name}</td>`).join('')}</tr>`).join('')}
+      </table>
+      ${ZONES.map((z) => `<h4>${z.name} <small>(${PLAY_NAMES[z.play].toLowerCase()}, ${RISK_NAMES[z.risk].toLowerCase()})</small></h4><p>${z.blurb} <b>${z.danger}.</b></p>`).join('')}
+      <h4>The full world</h4>
+      <p>${MIXED.blurb} It is three by three squares of ${MIXED.halfSize! * 2} × ${MIXED.halfSize! * 2} m, ${MIXED.halfSize! * 2 * MIXED.columns!} m on each side, and they lie as in the table above.
+      You start in the Meadows, in the south-west; Frozen Hell is in the opposite corner. Each square is its zone: its land, its games and what they pay, its
       totems and its neutral shacks, as if it were that zone's own world; the games stay in their square when they move on. There are no
       borders: within about 20 m of where two zones meet, the land, its colours and the sky shade from one into the other. A game pays what
       its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is.</p>
       <h4>What games pay</h4>
       <table class="ranks-table">
-        <tr><th></th>${ZONES.map((z) => `<th>${z.name}</th>`).join('')}</tr>
+        <tr><th></th>${PAY_ZONES.map((z) => `<th>${RISK_NAMES[z.risk]}</th>`).join('')}</tr>
         ${GAME_TYPES.map(
           ([type, label, games]) =>
-            `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
+            `<tr><td>${label} <small>(${games})</small></td>${PAY_ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or nobility totems. They have three blooms, three pigeon shoots, three keep-up fields, one game of telekleptomania and two herds of deer, and once there is a stable, a herd of cattle crosses them now and then.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. More danger pays more; whether you play together or against each other makes no difference. What is stolen or won from others is always theirs: no new coins.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
-      In the Meadows only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
+      In the safe and the cooperative zones only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
       <ul>
-        <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
+        <li><b>Coming back</b>: a revival totem is about ${PAY_ZONES.map((z) => `${z.reviveDistance} m (${RISK_NAMES[z.risk].toLowerCase()})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
-        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk. <b>Light storms</b> are small and fast, <b>big storms</b> wide and slow. The Meadows have two light ones and a big one, Midland and Frozen Hell a big one each. Every few seconds a glowing
+        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk. <b>Light storms</b> are small and fast, <b>big storms</b> wide and slow. The safe zones have none. ${ZONES.filter((z) => z.storms?.length).map((z) => `${z.name} has ${z.storms!.length}`).join(', ')}. Every few seconds a glowing
         circle marks where a cloud's next bolt lands: often anywhere under it, sometimes aimed at someone, and then it lands where they would be if they kept going.
         It is never aimed at a building, but often enough hits one.
         ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down every shack within ${r1(BURN_RADIUS)} m of it in one go (other buildings it does no harm).
@@ -481,7 +516,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         Only <b>sprint boots</b> keep their grip, so only they let you dart out of a circle in time. Each bolt leaves a piece of
         <b>lightning glass</b> where it lands: walk over it for ◉ ${COINS_PER_GLASS}, before it crumbles ${r1(GLASS_SECONDS)} s later.
         You can pull a storm somewhere else: see <i>Storm kites</i>.</li>
-        <li><b>The land</b>: open and gentle in the Meadows; a desert with green oases in Midland, cut by canyons where the streams would be (you cannot fall in, nor jump across); steep, densely wooded and with few bridges in Frozen Hell, where the streams are lava.</li>
+        <li><b>The land</b>: open and gentle where it is safe; dry in between, cut by canyons where the streams would be (you cannot fall in, nor jump across); steep and with few bridges where it is dangerous, and the streams are lava.</li>
       </ul>`,
   },
   {
@@ -578,9 +613,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <b>slowed</b> to ${pct(WINDED_SPEED)} of walking speed (the bar turns orange). The slowness pays the sprint back exactly: a sprint gets you
         somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.
         They are the only boots that grip on the wet ground under the storm, where you dart out of a lightning circle and pick up its glass.</li>
-        <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting, and you start at ${pct(SKATE_START)} of walking speed. Keep going in a straight line and you pick up speed, up to
-        ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.
-        Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>
+        <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): the shoes for <b>roads</b>. On one you get up to ${r1(WALK_SPEED * SKATE_TOP * ROAD_SPEED)} m/s in ${r1(SKATE_RAMP)} s, for as long as you like, and bends cost you nothing.
+        Off the road the wheels sink in, and you go at ${pct(SKATE_START)} of walking speed. No sprinting, on or off it.</li>
+        <li><b>Seven-league boots</b> (◉ ${bootSpec('league')!.price}): no sprinting, and you start at ${pct(LEAGUE_START)} of walking speed. Keep going in a straight line and your strides grow, up to
+        ${r1(WALK_SPEED * LEAGUE_TOP)} m/s after ${r1(LEAGUE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.</li>
+        <li>On <b>skates</b> and in <b>seven-league boots</b> stamina comes back as with runner boots. Going fast in them tramples flowers and scares pigeons, just like sprinting.</li>
         <li><b>Quiet boots</b> (◉ ${bootSpec('quiet')!.price}): you sneak at full walking speed, at ${r1(QUIET_COST)} s of stamina per second (${r1(staminaMax(at(4)) / QUIET_COST)} s on a full bar at Running 4).
         When it runs out you sneak at the usual pace. It comes back at ${r1(QUIET_REGEN)} s per second, moving or not, but <b>never while you sneak</b>.</li>
       </ul>
@@ -608,7 +645,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
         <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: they show
         ${EMOTES.angry} <b>${EMOTE_TEXT.angry}</b>, and a red line on your screen says what it is about. <b>Pack hunters</b> leave it at that. Stay for ${WARNING_SECONDS} s more, and <b>lone wolves</b> shoot their
-        slingshot at you, and one that carries a blade or a bow comes to <b>kill</b> you. In the Meadows they
+        slingshot at you, and one that carries a blade or a bow comes to <b>kill</b> you. In the safe and the cooperative zones they
         do not kill you: there the slingshot is all they use, again and again while you stay. They stop when you leave, or when it gets
         quieter, but one that is out to kill you already keeps after you for a while.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
@@ -657,6 +694,21 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Do not kill them.</b> Arrows and blades kill cows, and that costs you <b>karma</b>: ${KARMA_PER_COW} coins a cow, or all you have. Nobody gets those, and the cows around it bolt.</li>
         <li>Cows that nobody has pushed for a few seconds go on where they were going.</li>
         <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the stable by their town, or the nearest one. They press on too close, and lose many cows: half a herd is a good day for them. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
+      </ul>
+      <h4 data-at="bulls">${iconTag('bull')}Bull chase</h4>
+      <p>About ${BULL_EVERY / 60} minutes after the last one, another <b>bull</b> stampedes across the Meadows. It runs faster than anyone on foot, but not than a <b>bike</b>. So hunt it in <b>pairs</b>:
+      one rides, the other sits on the back with a <b>bow</b>. It pays better than any other cooperative game: ${COINS_PER_MEAT} coins (×1) for every piece of its meat.</p>
+      <table class="ranks-table">
+        <tr><th></th><th>Pairs it takes</th><th>Arrows in it at once</th><th>Pieces of meat</th></tr>
+        ${BULL_SIZES.map((s) => `<tr><td>${BULLS[s].name[0].toUpperCase()}${BULLS[s].name.slice(1)}</td><td>${BULLS[s].pairs}</td><td>${BULLS[s].arrows}</td><td>${BULLS[s].meat}</td></tr>`).join('')}
+      </table>
+      <ul>
+        <li><b>See it in time.</b> Nobody tells you that it comes, and in about two and a half minutes it is gone. From the ground you see it from ${COW_SIGHT} m, from a <b>watchtower</b> you see its dust over the trees. Blow the horn at it, and the guild chat tells your guild where it is and how big.</li>
+        <li><b>Stay beside it.</b> It winds its way around towns and over bridges, and runs right through fences. An archer on the back aims within ${BULL_AIM} m: an arrow shot roughly at the bull from there flies right at it, and harms nobody else.</li>
+        <li><b>Shoot together.</b> Arrows fall out again: one of a bow after ${Math.round(stuckFor('bow'))} s. The bull falls when enough of them are in it <b>at the same time</b>, and one archer never has more than ${STUCK_SHOTS} in it. So a small bull is for one pair, and a bigger one needs more of you. The line at the top counts them.</li>
+        <li><b>Share the meat.</b> Get off the bike (<kbd>X</kbd>) and hold <kbd>E</kbd> for ${MEAT_SECONDS} s to cut a piece. Nobody else can cut the piece you are at, and there is one for each of the riders and archers it takes. Anyone may take one, and after ${MEAT_LIES} s it is gone.</li>
+        <li><b>AI players</b> get ready in pairs a little before a bull is due, and come when you blow the horn or write about a bull in the guild chat. Ride up to them on a bike with a free seat, and one with a bow may hop on the back; sit on the back with a bow yourself, and one may ride.</li>
+        <li>The bull pushes you aside when you stand in its way, but does you no harm.</li>
       </ul>
       <h4 data-at="pigeons">${iconTag('pigeon')}Pigeon shoot</h4>
       <ol>
@@ -758,7 +810,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>
       <h4 data-at="challenge">${iconTag('challenge')}Challenge the gods: harder games together, for more pay</h4>
       <p>Press <kbd>E</kbd> at a challenge totem, a little white temple, and for ${CHALLENGE_SECONDS / 60} minutes the cooperative games within ${CHALLENGE_RANGE} m of it are harder and pay <b>×${CHALLENGE_PAY}</b>, for everyone. It is no quest: you can do it during one.
-      A pillar of light stands over the totem, and the map shows how far it reaches. There is always a keep-up post within reach.</p>
+      A pillar of light stands over the totem, and the map shows how far it reaches. There is always a keep-up post within reach. The competitive zones have no such totems.</p>
       <ul>
         <li><b>Keep-up</b>: the last <b>two</b> who touched a ball cannot touch it, so it takes ${CHALLENGE_BALL_TEAM} to keep one up. A ball stays as hard as it was when it was served.</li>
         <li><b>Herding</b>: deer slip through narrower gaps, so it takes ${CHALLENGE_HERD_TEAM} to corner one. They look all around, so you cannot sneak up on them from behind, and an arrow is only sure to hit from ${POINT_BLANK} m. It counts where the deer is.</li>
@@ -927,8 +979,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         So pick someone who is away, or busy in a menu. And when <i>you</i> get that warning: turn around at once!</li>
         <li>If it works, they notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
         <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s.</li>
-        <li><b>Bots steal too</b>: a few in the Meadows, more in Midland, and most in Frozen Hell. Someone sneaking up behind you? Turn around.</li>
-        <li>In Frozen Hell a thief takes twice as much.</li>
+        <li><b>Bots steal too</b>: never in the safe and the cooperative zones, now and then in the mixed ones, and most in Frozen Hell. Someone sneaking up behind you? Turn around.</li>
+        <li>In the dangerous zones a thief takes twice as much.</li>
       </ul>
     `,
   },
@@ -987,7 +1039,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>It takes <b>both hands</b>, and it is heavy: you cannot sprint, skate, fight, fly a kite or ride with it. A <b>road</b> does help. <kbd>E</kbd> puts it down. To bring more than one, you need a <b>wagon</b>.</li>
         <li><b>Anyone can rob you.</b> A stone that stuns you, or a blow that kills you, makes you drop it, and so does a skeleton that catches you. Then it is there for whoever takes it first, and whoever brings it to a town is paid, not you. So bring a friend with a weapon.</li>
         <li>A crate on the ground is gone after ${CRATE_LIES} s. When a town square comes down, its crates lie there for the taking.</li>
-        <li>AI players trade too, the peaceful ones most. Outside the Meadows, the aggressive ones rob and kill for a crate; in the Meadows they leave you alone.</li>
+        <li>AI players trade too, the peaceful ones most. The aggressive ones rob and kill for a crate; in the safe and the cooperative zones they leave you alone.</li>
       </ul>
       <h4 id="wagon" data-at="wagon">The wagon</h4>
       <ul>
@@ -996,7 +1048,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Selling</b>: drive onto the square of a town, and all crates that are for it are sold at once. The others stay on the wagon, so one trip can serve several towns. The driver is paid.</li>
         <li><b>The driver cannot fight</b>, but one more person can sit next to them, and they can. A stone does not make you lose the crates on a wagon. But when you die, or get off, <b>anyone can take the crates, or drive off with it all</b>.</li>
         <li>It falls apart ${BIKE_SECONDS / 60} minutes after it was bought. What is on it then lies on the ground, for anyone to take.</li>
-        <li>AI players drive wagons too, when several crates wait and there are too few wagons for the towns. They leave theirs when a devil comes. Outside the Meadows, bandits rob wagons.</li>
+        <li>AI players drive wagons too, when several crates wait and there are too few wagons for the towns. They leave theirs when a devil comes. Except in the safe and the cooperative zones, bandits rob wagons.</li>
       </ul>
       <h4 id="war">Packs of devils</h4>
       <p>A devil totem takes a group. In <b>Frozen Hell</b> villages are where the people and the shops are, so that is where packs go.</p>
@@ -1174,6 +1226,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Cattle drive</th><th></th></tr>
         <tr><td>A cow brought home, shared by everyone who drove the herd</td><td class="pts">+${COINS_PER_COW}</td></tr>
         <tr><td>Kill a cow: bad karma</td><td class="pts">−${KARMA_PER_COW}</td></tr>
+        <tr><th>Bull chase</th><th></th></tr>
+        <tr><td>Cut a piece of meat of a bull</td><td class="pts">+${COINS_PER_MEAT}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
