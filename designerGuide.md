@@ -170,7 +170,7 @@ So Midland is a desert in autumn, and a cooperative dangerous zone is a jungle i
 
 **What is in a zone follows from its place**:
 
-- *Cooperative*: keep-up, herding, and in the Meadows cattle and bull chases. Bots attack nobody. *Competitive*: golf and mushrooms, and where there is something to lose also coin magnets, nobles and devils; no keep-up or herding. *Mixed*: some of both. Flowers and pigeons are everywhere.
+- *Cooperative*: keep-up, herding, cattle, and bull chases in the Meadows. Cattle come where a stable stands, and so do wolves wherever it is not safe: in the cooperative zones (decided) and, in smaller packs, in the mixed ones (decided, 2027-01-01). Bots attack nobody. *Competitive*: golf and mushrooms, and where there is something to lose also coin magnets, nobles and devils; no keep-up or herding. *Mixed*: some of both. Flowers and pigeons are everywhere.
 - *Safe*: nothing takes what you have: no lightning, no thieves, no coin magnets, no totems that ask you to kill, and bots attack nobody. New players start in the Meadows.
 - *Dangerous together*: if players do not threaten each other, something else must. That is the lightning: it kills and burns shops, and it takes a team with kites to pull a big storm off a town. Wolves are the other: they come for a town with a stable and for anyone they meet, and it takes a team with weapons, or a closed wall, to stop them.
 
