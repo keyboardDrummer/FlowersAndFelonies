@@ -511,6 +511,8 @@ export class CombatRules extends OnSim {
     const wasDevil = q.quest?.kind === 'devil';
     // (Of its own pack: that is no part of the quest.)
     const byDevil = by?.quest?.kind === 'devil' && !this.samePack(by, q);
+    // An angel who stops a devil.
+    const angel = by?.quest?.kind === 'angel' && wasDevil;
     const bounty = by && this.isPrey(by, q) ? this.bountyOn(q) : 0;
     const group = q.quest?.kind === 'survival' ? q.quest.group : undefined;
     const revenged = !!by && this.revengeFoe(by) === q;
@@ -544,12 +546,12 @@ export class CombatRules extends OnSim {
     q.hideWidth = null;
     q.cover = null;
     q.stats.deaths++;
-    // The victim may take revenge as a ghost; not for a duel it agreed to, not for a revenge kill, and not on a devil.
-    q.revengeOn = by && !duelWin && !revenged && !byDevil ? by.id : null;
+    // The victim may take revenge as a ghost; not for a duel it agreed to, not for a revenge kill, not on a devil,
+    // and not as a devil on the angel who stopped it.
+    q.revengeOn = by && !duelWin && !revenged && !byDevil && !angel ? by.id : null;
     let bonus = '';
     if (by) {
       by.stats.kills++;
-      const angel = by.quest?.kind === 'angel' && wasDevil;
       if (byDevil || angel) by.quest!.count++;
       // It all comes out of the victim's pocket: killing makes no new coins, or friends could kill each other for them.
       // What it takes depends on where the victim falls.

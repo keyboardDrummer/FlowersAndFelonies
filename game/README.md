@@ -376,7 +376,7 @@ challenge totem stays within its reach when it moves, and a totem that lost its 
 
 ### Revenge
 
-Revenge is only reachable from the ghost world, and there is none on a devil: hunting players is what their quest is about. Whoever else kills you, a ghost can go to a judge totem instead of a
+Revenge is only reachable from the ghost world, and there is none on a devil: hunting players is what their quest is about. Nor does a devil get any on the angel who killed it. Whoever else kills you, a ghost can go to a judge totem instead of a
 revival totem (T senses the way, for 8) and press E there: it comes back to life with a 5 minute revenge quest on
 its killer, with a first 8 s glimpse of where they are. After that, Q (Sixth sense, 4) shows a compass to the
 killer for 8 s. Killing the killer takes up to 150 coins from them; nobody else counts. The killer gets no revenge for that

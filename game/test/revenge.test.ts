@@ -108,6 +108,20 @@ describe('revenge', () => {
     expect(sim.canSeeTotem(a, t)).toBe(true);
   });
 
+  it('a devil gets no revenge on the angel who killed it, but an angel kill of anyone else gives it', () => {
+    for (const [quest, revenge] of [['devil', false], [null, true]] as const) {
+      const { sim, a, b } = setup();
+      a.quest = quest && { kind: quest, until: Infinity, count: 0 };
+      b.quest = { kind: 'angel', until: Infinity, count: 0 };
+      sim.kill(a, b, 'sword', 'sword');
+      expect(a.ghost).toBe(true);
+      expect(sim.canTakeRevenge(a)).toBe(revenge);
+      expect(b.quest.count).toBe(revenge ? 0 : 1);
+      totemBy(sim, a, 'judge');
+      expect(sim.usableTotem(a)?.kind).toBe(revenge ? 'judge' : undefined);
+    }
+  });
+
   it('a ghost without a killer to pay back cannot use a judge totem', () => {
     const { sim, a, b } = setup();
     cutDown(sim, b, a);
