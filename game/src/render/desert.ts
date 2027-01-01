@@ -237,14 +237,47 @@ function pillarLayers(): THREE.BufferGeometry[] {
   });
 }
 
-/** A bush of the desert: as big as any other, but ragged. */
+/**
+ * A bush of the desert, as big as any other: a dark heart with leaves bristling out of it on all sides, so that it is not
+ * taken for one of the rocks. How dark each part is is in the vertices, to go with the colour of the bush. Its leaves are
+ * flat: draw both sides. There are many bushes in view, so it has few faces.
+ */
 export function shrub(): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(1, 1);
-  const pos = geo.getAttribute('position');
-  for (let i = 0; i < pos.count; i++) {
-    // By where the corner is, so that the faces around it stay together.
-    const k = 1.02 + 0.13 * Math.sin(pos.getX(i) * 9 + pos.getY(i) * 13 + pos.getZ(i) * 17);
-    pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k);
+  const rng = new Rng(55);
+  const verts: number[] = [];
+  const shades: number[] = [];
+  const face = (shade: number, ...corners: THREE.Vector3[]) => {
+    for (const c of corners) {
+      verts.push(c.x, c.y, c.z);
+      shades.push(shade, shade, shade);
+    }
+  };
+  // The heart: nobody can look through the bush.
+  const heart = new THREE.IcosahedronGeometry(0.85, 0).getAttribute('position');
+  const corner = (i: number) => new THREE.Vector3().fromBufferAttribute(heart, i);
+  for (let i = 0; i < heart.count; i += 3) face(0.6, corner(i), corner(i + 1), corner(i + 2));
+  // The leaves, spread evenly from the top down to the ground, which is at about -0.67.
+  const count = 84;
+  for (let k = 0; k < count; k++) {
+    const y = 1 - (k / count) * 1.5;
+    const a = k * 2.39996 + rng.range(-0.2, 0.2);
+    const flat = Math.sqrt(1 - y * y);
+    const out = new THREE.Vector3(Math.sin(a) * flat, y, Math.cos(a) * flat);
+    const along = out.clone().add(new THREE.Vector3(rng.range(-0.35, 0.35), 0.45, rng.range(-0.35, 0.35))).normalize();
+    const side = new THREE.Vector3().crossVectors(along, out).normalize().applyAxisAngle(along, rng.range(-0.6, 0.6));
+    if (side.lengthSq() < 0.5) side.set(1, 0, 0);
+    const root = out.clone().multiplyScalar(0.66);
+    const tip = root.clone().addScaledVector(along, rng.range(0.36, 0.52));
+    const middle = root.clone().lerp(tip, 0.5);
+    const half = rng.range(0.12, 0.17);
+    const [left, right] = [-half, half].map((d) => middle.clone().addScaledVector(side, d));
+    const shade = rng.range(1, 1.35) * (0.85 + 0.15 * y);
+    face(shade, root, right, tip);
+    face(shade * 0.85, root, tip, left);
   }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+  geo.computeVertexNormals();
   return geo;
 }
