@@ -592,7 +592,7 @@ function run(
   hud.onDesign.town = () => town.show();
   hud.onTurnShack = (dir) => input.turnShack(dir);
   hud.onStopPlacing = () => input.stopPlacing();
-  hud.onMenuKey = (code) => setTimeout(() => input.consume(code)); // (once everyone has heard of the key)
+  hud.onMenuKey = (code) => input.consume(code); // (the input hears of a key before the menus do)
   hud.onDecorate = () => decor.show();
   hud.walls = walls;
   hud.onWalls = () => {

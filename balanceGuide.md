@@ -905,6 +905,12 @@ start with it about 3 to 5 m away. If all skeletons had the same bone sword (2.3
 - Trees get in the way. Measured from 30 random spots in each zone, the share of the ground a lookout can see at 60, 90, 120 and 145 m: Meadows 65, 62, 53, 44%; Midland 70, 58, 49, 43%; Frozen Hell 32, 19, 17, 10%. So in Frozen Hell a raid shows only now and then between the trees. A higher deck (`TOWER_DECK`) helps little: 20 m instead of 11 m makes that 48, 33, 26, 22%.
 - Bots do not use it, so it changes nothing in games of only bots. Not playtested.
 
+## Challenge totems
+
+- Cost 300 (proposed), as much as a watchtower or a revival totem; no upkeep, and challenging is free for everyone. The devil's pay (100) stays below the cost.
+- What it brings in, from the table about challenges above: 25 to 90 coins a minute more for each of 3 to 6 bots at keep-up, so a group has it back within a few minutes of play. It is a present to everyone around, not an income for its builder.
+- Bots do not build them, so games of only bots have no challenges. Not playtested.
+
 ## Monuments
 
 - Cost: `MONUMENT_COST` · h² = 500 · h² for h meters (3 to 12): 4500 to 72000 coins. At the benchmark of about 400

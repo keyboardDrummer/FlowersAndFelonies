@@ -288,6 +288,7 @@ export class ShackRules extends OnSim {
     const robbed = this.robBank(by, s);
     this.shacks.splice(this.shacks.indexOf(s), 1);
     if (s.kind === 'town') this.nameTowns();
+    this.endChallenge(s);
     let bonus = robbed ? ` and took ${robbed} coins from its bank` : '';
     if (by?.quest?.kind === 'devil') {
       const pay = this.payWreck(by, s, shackSpec(s.kind).devilPay ?? this.payAt(s.pos).shack);

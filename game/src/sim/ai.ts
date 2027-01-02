@@ -1875,8 +1875,7 @@ export class BotBrain {
       }
       const devils = this.devilsAbout();
       for (const t of sim.totems) {
-        // (Whether to challenge the gods they leave to people. They do play along.)
-        if (t.kind === 'revive' || t.kind === 'judge' || t.kind === 'challenge') continue;
+        if (t.kind === 'revive' || t.kind === 'judge') continue;
         const at = this.totemPos(t);
         if (!at || !this.atHome(at)) continue;
         // (The law is for bots that fight, and not on itself or for itself.)
@@ -4440,7 +4439,7 @@ export class AIDirector {
       // None of them kills a cow for something else it is after. (What they shoot at a bull hits nothing else.)
       const { player: p } = b;
       // (These bots leave it to people to challenge the gods, also when they hold E for something else next to that totem. It is no rule: another kind of bot can.)
-      if (p.input.interact && this.sim.usableTotem(p)?.kind === 'challenge') p.input = { ...p.input, interact: false };
+      if (p.input.interact && this.sim.challengeTotemFor(p)) p.input = { ...p.input, interact: false };
       if (p.input.use && !b.hunting && this.sim.cowInTheWay(p, p.input.aim ?? p.input.face ?? p.facing)) p.input = { ...p.input, use: false };
     }
   }

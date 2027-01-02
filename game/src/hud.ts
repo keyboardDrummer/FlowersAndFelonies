@@ -104,6 +104,7 @@ import { ZEPPELIN_HP } from './sim/zeppelin';
 import { ROAD_HALF_WIDTH } from './sim/roads';
 import { RoadPlan } from './roadPlan';
 import {
+  CHALLENGE_TOTEM_REACH,
   isShop,
   MARK_SECONDS,
   seenByGhosts,
@@ -130,16 +131,15 @@ type BuildChoice = ShackKind | 'decor' | 'walls';
 const spendOn = (kind: BuildChoice) => (kind === 'decor' ? 'monuments' : kind === 'walls' ? 'building' : shareOf(kind));
 const DECOR_TILE = 0xc2459a;
 const WALL_TILE = 0x7d776b;
-const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem', challenge: 'challenge totem' };
+const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem' };
 /** What the manual calls the part about each kind of totem. */
-const TOTEM_PLACES: Record<TotemKind, string> = { devil: 'devil', angel: 'angel', revive: 'ghosts', survival: 'nobility', judge: 'revenge', law: 'law', challenge: 'challenge' };
+const TOTEM_PLACES: Record<TotemKind, string> = { devil: 'devil', angel: 'angel', revive: 'ghosts', survival: 'nobility', judge: 'revenge', law: 'law' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'any', key: '1', label: 'Any totem' },
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
   { kind: 'survival', key: '5', label: '<span class="survival">Nobility</span> totem' },
-  { kind: 'challenge', key: '6', label: '<span class="challenge">Challenge</span> totem' },
 ];
 /** The places bots get angry at you for joining. */
 const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full game of telekleptomania' };
@@ -147,6 +147,8 @@ const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom',
 const FOE_COLOR = '#ff4f6a';
 /** Nobles, on the compass and the map. */
 const NOBLE_COLOR = '#ff8a1f';
+/** How far a challenge of the gods reaches, on the map. */
+const CHALLENGE_COLOR = '#c77dff';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
 const CROWN = hex(CROWN_COLOR);
@@ -183,7 +185,6 @@ const MAP_LEGEND: [IconId, string][] = [
   ['angel', 'angel totem'],
   ['survival', 'nobility totem'],
   ['law', 'law totem'],
-  ['challenge', 'challenge totem: harder games, more pay'],
   ['revive', 'revival totem (ghosts only)'],
   ['judge', 'judge totem (ghosts only)'],
 ];
@@ -309,8 +310,8 @@ export class Hud {
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
-        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : e.code === 'KeyO' ? 'O' : e.code === 'KeyR' ? 'R' : e.code === 'KeyI' ? 'I' : e.code === 'KeyY' ? 'Y' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
-        if (n === 'I' || n === 'Y') this.onMenuKey(e.code); // (otherwise it is a fence, or a kite)
+        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : e.code === 'KeyO' ? 'O' : e.code === 'KeyR' ? 'R' : e.code === 'KeyI' ? 'I' : e.code === 'KeyY' ? 'Y' : e.code === 'KeyC' ? 'C' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+        if (n === 'I' || n === 'Y' || n === 'C') this.onMenuKey(e.code); // (otherwise it is a fence, a kite, or sneaking)
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
       }
@@ -395,7 +396,7 @@ export class Hud {
       `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${!this.sim.canPay(this.me, cost, spendOn(kind)) ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
     // One that comes in sizes says in its window how much it takes.
     const building = (s: AnyBuilding) =>
-      cell(s.key < 10 ? `${s.key}` : ['-', '=', 'R', 'I', 'Y'][s.key - 10], s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
+      cell(s.key < 10 ? `${s.key}` : ['-', '=', 'R', 'I', 'Y', 'C'][s.key - 10], s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
     const html =
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div><div class="grid">' +
       // (0 is for the decorations; the key after it for the tenth building.)
@@ -727,6 +728,7 @@ export class Hud {
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
+    const challenge = me.ghost ? undefined : sim.challengeAt(me.pos);
     if (sim.isStunned(me)) prompt = `<span class="warn">Stunned by a stone${me.unwelcome ? `: you joined ${FULL_PLACE[me.unwelcome.place]}` : ''}!</span>`;
     else if (this.placing)
       prompt = this.placing.problem
@@ -771,10 +773,6 @@ export class Hud {
       prompt = nearQuestTotem.law.foe === me.id ? '<b class="law">Law totem</b>: whoever takes it hunts you' : '<b class="law">Law totem</b>: someone else can hunt your killer';
     else if (totem?.kind === 'angel')
       prompt = `<kbd>E</kbd>: become an <b class="angel">angel</b> for ${fmt(ANGEL_QUEST_SECONDS)} · kill or disarm devils${me.carried ? '' : ' · <span class="warn">you have no weapon</span>'}`;
-    else if (totem?.kind === 'challenge')
-      prompt = `<kbd>E</kbd>: <b class="challenge">challenge the gods</b> for ${fmt(CHALLENGE_SECONDS)} · keep-up, deer and cattle around here get harder, and pay ×${CHALLENGE_PAY}`;
-    else if (nearQuestTotem?.challengeUntil !== undefined && !me.ghost)
-      prompt = `<b class="challenge">The gods are challenged</b>, ${fmt(nearQuestTotem.challengeUntil - sim.time)} left · keep-up, deer and cattle around here pay ×${CHALLENGE_PAY}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? '<kbd>E</kbd>: open the market' : reviverPrompt(sim, me);
     else if (!this.shopOpen() && golfPrompt(sim, me, this.view.golfShot)) prompt = golfPrompt(sim, me, this.view.golfShot);
@@ -795,6 +793,10 @@ export class Hud {
         ? `Teleporting… · ${Math.round(sim.warpProgress(me) * 100)}%`
         : `Hold <kbd>E</kbd>: teleport ${this.where(sim.gateOf(gate)!.pos)}`;
     else if (gate) prompt = 'This teleporter needs a second one: <kbd>Z</kbd> builds it';
+    else if (sim.challengeTotemFor(me) && !sim.servable(me) && !this.shopOpen()) {
+      this.more = { page: 'shacks', at: 'challenge' };
+      prompt = `<kbd>E</kbd>: <b class="challenge">challenge the gods</b> for ${fmt(CHALLENGE_SECONDS)} · keep-up, deer and cattle around here get harder, and pay ×${CHALLENGE_PAY}`;
+    }
     else if (sim.shackAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? '<kbd>E</kbd>: open the market' : `<kbd>E</kbd>: see what the ${shackName(sim.shackAt(me)!.kind)} sells${sim.shackAt(me)!.price === 1 ? '' : ` <small>(${priceText(sim.shackAt(me)!.price)})</small>`}`;
     else if (sim.monumentAt(me) && !sim.servable(me))
@@ -818,6 +820,10 @@ export class Hud {
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s: pick the mushroom, <b>+${this.pickedMushroomPay()}</b>`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd>: pick';
+    else if (challenge && within(challenge.pos, me.pos, CHALLENGE_TOTEM_REACH)) {
+      this.more = { page: 'shacks', at: 'challenge' };
+      prompt = `<b class="challenge">The gods are challenged</b>, ${fmt(challenge.challengeUntil! - sim.time)} left · keep-up, deer and cattle around here pay ×${CHALLENGE_PAY}`;
+    }
     // What you stand at tells more than what goes on around you.
     const near = totem ?? nearQuestTotem ?? gathering;
     if (near) this.more = { page: 'quests', at: TOTEM_PLACES[near.kind] };
@@ -1494,16 +1500,6 @@ export class Hud {
       if (ghostOnly(t.kind) && !me.ghost && !all) continue; // the ghost world's: the living do not see them
       const live = sim.totems.find((x) => x.id === id);
       ctx.globalAlpha = all || (live && sim.canSeeTotem(me, live)) ? 1 : 0.6;
-      // How far a challenge reaches.
-      if (live?.challengeUntil !== undefined) {
-        ctx.strokeStyle = TOTEM_COLORS.challenge;
-        ctx.lineWidth = 2 * k;
-        ctx.setLineDash([6 * k, 4 * k]);
-        ctx.beginPath();
-        ctx.arc(tx(t.pos.x), tz(t.pos.z), CHALLENGE_RANGE * s, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
       drawIcon(ctx, ICONS[t.kind], tx(t.pos.x), tz(t.pos.z), totemSize(t.kind) * k, TOTEM_COLORS[t.kind]);
       ctx.globalAlpha = 1;
     }
@@ -1543,6 +1539,16 @@ export class Hud {
       const spec = shackSpec(shack.kind);
       const color = spec.signColor?.(shack) ?? spec.color;
       const mine = shack.owner === me.id;
+      // How far a challenge reaches.
+      if (shack.challengeUntil !== undefined) {
+        ctx.strokeStyle = CHALLENGE_COLOR;
+        ctx.lineWidth = 2 * k;
+        ctx.setLineDash([6 * k, 4 * k]);
+        ctx.beginPath();
+        ctx.arc(tx(shack.pos.x), tz(shack.pos.z), CHALLENGE_RANGE * s, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       drawIcon(ctx, spec.signBare ? spec.sign : onTile(spec.sign, color), tx(shack.pos.x), tz(shack.pos.z), spec.signSize * k, hex(color), mine ? '#fff' : '#000', mine ? 2 : 1);
     }
 

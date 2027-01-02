@@ -133,7 +133,7 @@ Each is a game of its own, and the full world (`mixed`) has all nine in three ro
 | Fire Jungle | 3 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 3 big | 0 | no |
 | Ashlands | 2 / 2 / 3 / 2 | 1 / 5 / 4 | 3 / 3 / 1 | 1 light, 1 big | 0.5 | yes |
 
-Cattle drives and bull chases are only in the Meadows. Every cooperative and mixed zone has two challenge totems (see Challenging the gods); the competitive ones have no games for them.
+Cattle drives and bull chases are only in the Meadows.
 
 What goes by danger alone:
 
@@ -172,7 +172,7 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a 
 | Enter | Talk to everyone in your guild |
 | U | Your guild: who is in it, join one that is around, found one, or leave |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a map table; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a map table; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable; C: a challenge totem): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -356,12 +356,12 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 | Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
 | Law (blue, a constable's helmet) | Stands for 3 minutes where someone came back who could have taken revenge. The first other player to press E gets that revenge quest (see Revenge) |
-| Challenge (a white temple with a thunderbolt) | Press E to make the cooperative games around it harder for 5 minutes, and pay double (see Challenging the gods) |
 
 ### Challenging the gods
 
 There are two difficulties for cooperative games: the usual one, and the one within 80 m of a challenge totem for 5 minutes after someone pressed E there.
-Harder means that it takes more players who work together. The numbers live in `src/sim/challenge.ts`, `herding.ts` and `cattle.ts`, the rules in `src/sim/rules/challenges.ts`.
+A challenge totem (a white temple with a thunderbolt) is a building: it stands nowhere until a player builds one, with Z, then C.
+Harder means that it takes more players who work together. The numbers live in `src/sim/challenge.ts`, `herding.ts` and `cattle.ts`, the rules in `src/sim/rules/challenges.ts`, and the building in `src/buildings/challengeTotem.ts`.
 
 | Game | Usual | In a challenge | Counts where |
 | --- | --- | --- | --- |
@@ -370,9 +370,10 @@ Harder means that it takes more players who work together. The numbers live in `
 | Cattle | Cows mind a walker from 7 m; 30 to 80% are nervous | From 6 m, and 30% of the steady ones are nervous too | people took the herd on (nobody drove it for 60 s before) |
 | Pay | ×1 | ×2, on top of the zone's | |
 
-It is no quest, and free: the difficulty is the price. Anyone alive can do it, and nobody can call it off. It does not last longer by pressing again. Bots leave it to people, but play along:
+The totem costs 300 coins, has no upkeep, takes 3 hits (100 to a devil; the challenge ends when it comes down), and lightning does it no harm.
+Challenging is no quest, and free, whoever built the totem: the difficulty is the price. Anyone alive can do it, and nobody can call it off. It does not last longer by pressing again. Bots do not build one, and leave challenging to people, but play along:
 they wait for a third at a keep-up post, and a herding team of three leaves those deer alone. A keep-up post that is the only one around a
-challenge totem stays within its reach when it moves, and a totem that lost its post goes to another. T, then 6, senses the way to one.
+challenge totem stays within its reach when it moves, or gets its new balls where it is when there is no other good spot near.
 
 ### Revenge
 
@@ -499,7 +500,7 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes, wagons and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, hovels, stables and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, challenge totems, hovels, stables and monuments it does no harm |
 | Hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; a shop in a town takes 8 (`TOWN_SHOP_HITS`), but lightning still burns it with one bolt. It looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the big map (on a map table) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
