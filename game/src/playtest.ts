@@ -28,6 +28,7 @@ import {
   emptyInput,
   PACK_SECONDS,
   Player,
+  REVENGE_REWARD,
   Sim,
 } from './sim/sim';
 import { botProfiles } from './sim/roster';
@@ -201,6 +202,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A shop of your own, one of a bot that asks for protection, armed bots who take contracts that pay well, and a devil who comes back every minute. J makes and takes contracts: have your shop protected, protect the other one, or put a reward on someone.',
   },
   {
+    id: 'law',
+    label: 'The law',
+    help: 'Two of the players around you broke the law: one twice, one once. Take the quest of the law totem next to you (E), see who is wanted on their name tag, and kill them for the fine. Who broke the law twice has to be killed twice. Steal from someone without a thief\'s quest (C, then hold E), and it is you who is wanted.',
+  },
+  {
     id: 'pickpocket',
     label: 'Pickpocketing',
     help: 'Bots with full pockets stroll about and stop now and then. Take the quest of the thief totem next to you (E), then sneak up behind one (C) and hold E. A cobbler close by sells quiet boots, to keep up with the ones that walk.',
@@ -293,6 +299,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return wallTest(sim, opts);
     case 'contracts':
       return offersTest(sim, opts);
+    case 'law':
+      return lawTest(sim, opts);
     case 'pickpocket':
       return pickpocketTest(sim, opts);
     case 'storm':
@@ -1207,6 +1215,37 @@ function pickpocketTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   sim.totems.push({ id: sim.nextTotemId++, kind: 'thief', pos: add(me.pos, v(Math.sin(away) * 2.2, Math.cos(away) * 2.2)), readyAt: 0, charges: 1 });
   me.facing = away;
   return run;
+}
+
+// ---- the law ---------------------------------------------------------------------
+
+/** Who was killed in the law playtest is back after this long (seconds). */
+const LAW_BACK = 5;
+
+/** The bots of the pickpocketing playtest, two of whom are wanted, and a law totem next to you. */
+function lawTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = crouchTest(sim, opts, false);
+  const { me } = run;
+  me.coins = 200;
+  const bots = sim.players.filter((p) => p !== me).sort((a, b) => dist(a.pos, me.pos) - dist(b.pos, me.pos));
+  for (const p of bots) p.coins = 1000;
+  for (const p of [bots[0], bots[0], bots[1]]) sim.breakLaw(p, bots[2], REVENGE_REWARD);
+  const ahead = heading(sub(bots[0].pos, me.pos));
+  sim.totems.push({ id: sim.nextTotemId++, kind: 'law', pos: add(me.pos, v(Math.sin(ahead) * 2.2, Math.cos(ahead) * 2.2)), readyAt: 0, charges: 1 });
+  me.facing = ahead;
+  const ghosts = new Map<Player, number>();
+  return {
+    ...run,
+    look: ahead,
+    step(dt) {
+      run.step(dt);
+      for (const p of sim.players) {
+        if (!p.ghost) ghosts.delete(p);
+        else if (!ghosts.has(p)) ghosts.set(p, sim.time + LAW_BACK);
+        else if (sim.time >= ghosts.get(p)!) sim.revive(p, p);
+      }
+    },
+  };
 }
 
 // ---- crouching ------------------------------------------------------------------

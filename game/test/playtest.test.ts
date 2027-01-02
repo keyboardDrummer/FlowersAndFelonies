@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { startPlaytest } from '../src/playtest';
 import { dist } from '../src/sim/math';
-import { Sim, STILL_SECONDS } from '../src/sim/sim';
+import { emptyInput, Sim, STILL_SECONDS } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -49,6 +49,20 @@ describe('crouching playtest', () => {
     expect(sneaking).toBeGreaterThan(upright * 1.5);
     expect(upright).toBeGreaterThan(0);
     expect(bots.filter((p) => dist(p.pos, start.get(p.id)!) > 2).length).toBeGreaterThan(bots.length / 2);
+  });
+});
+
+describe('law playtest', () => {
+  it('has a law totem next to you, and someone to kill twice', () => {
+    const sim = new Sim(new World(11), 5);
+    const { me, step } = startPlaytest('law', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
+    me.input = { ...emptyInput(), interact: true };
+    for (let t = 0; t < 1; t += DT) {
+      step(DT);
+      sim.step(DT);
+    }
+    expect(me.quest?.kind).toBe('law');
+    expect(sim.players.map((p) => p.crimes?.length ?? 0).sort().slice(-3)).toEqual([0, 1, 2]);
   });
 });
 
