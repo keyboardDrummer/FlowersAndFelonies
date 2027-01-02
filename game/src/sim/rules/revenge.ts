@@ -22,15 +22,15 @@ import type { Player } from './types';
  * devil totems (see TOTEM_COUNTS), and they have no charges: they never run out or move.
  */
 export const REVENGE_SECONDS = 300;
-/** What it takes from the killer, at most: as much as a duel. */
-export const REVENGE_REWARD = 150;
+/** What it takes from the killer, at most, in any zone. Killing must cost more than it can earn: a kill contract pays 150, and about half of the killers are punished. */
+export const REVENGE_REWARD = 300;
 /** Or this many times what the crates were worth that they killed for, if that is more; and as much of what someone stole. Bots get about half of the killers, so below 2 a full wagon would be worth the risk. */
 export const ROBBERY_FINE = 2;
 /** How long the Sixth sense compass to your killer lasts. */
 export const REVENGE_COMPASS_SECONDS = 8;
 
 /**
- * Whoever kills someone who may take revenge for it, or steals without the quest of a thief totem, breaks the law. They can be
+ * Whoever kills someone who may take revenge for it (but for a noble), or steals without the quest of a thief totem, breaks the law. They can be
  * punished for it for this long (seconds), each crime by itself. At a law totem anyone who broke no law takes a quest to hunt all who did:
  * killing one takes the fine for their oldest crime out of their pocket, and that one is settled. Who did more has to be killed again.
  */

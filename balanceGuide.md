@@ -250,7 +250,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Golf | 200, 120, 80, then 40 for each next one in the hole before time is up. A hole takes about 1.5 minutes with bots (countdown 15 s, first ball in after 50 s, last call 30 s), so 6 players share up to 520 a hole: about 55 a minute each. In a full game a bot earns about 70 a minute of golf at the start and in the average zone, the walk to the tee included | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
-| Revenge kill, or for the law | from the killer: 150, or 2 × what the crates or coins were worth that they took | competitive dangerous |
+| Revenge kill, or for the law | from the killer: 300 in any zone, or 2 × what the crates or coins were worth that they took | competitive dangerous |
 | Nobility | from everyone within 70 m of a noble, every 5 s for 300 s: up to 10 each, shared equally by the nobles. Whoever kills a noble takes twice what the taxes brought that noble, or all they have | competitive dangerous |
 | Duel | from the loser: 150 | competitive dangerous |
 | Lightning glass | 30 a piece, where a bolt struck | competitive safe |

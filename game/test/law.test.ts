@@ -95,7 +95,7 @@ describe('the law', () => {
     expect(sim.isOutlaw(bea)).toBe(false);
   }, 60_000);
 
-  it('has nothing against devils, duels and revenge, and revenge settles the crime', () => {
+  it('has nothing against devils, duels, revenge and hunting nobles, and revenge settles the crime', () => {
     const { sim, ann, bea, cy, dee, kill } = setup();
     bea.quest = { kind: 'devil', until: Infinity, count: 0 };
     kill(ann, bea);
@@ -104,6 +104,11 @@ describe('the law', () => {
     kill(dee, cy);
     expect([bea, cy].map((p) => sim.isOutlaw(p))).toEqual([false, false]);
     bea.quest = null;
+    ann.ghost = false;
+    ann.quest = { kind: 'survival', until: Infinity, count: 100, group: 'g' };
+    kill(ann, bea);
+    expect([sim.isOutlaw(bea), ann.revengeOn]).toEqual([false, bea.id]);
+    ann.quest = null;
     kill(ann, bea);
     ann.ghost = false;
     sim.goAfter(ann, bea);

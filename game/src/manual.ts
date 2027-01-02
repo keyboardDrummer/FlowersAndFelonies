@@ -887,7 +887,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4 id="law" data-at="law">${iconTag('law')}The law: hunt who broke it</h4>
       <p>You break the law when you <b>kill</b> someone who may take revenge for it, and when you <b>steal</b> without a thief's quest. Then you are <b>wanted</b> for ${WANTED_SECONDS / 60} minutes.
-      Duels, devil quests, revenge and killing for the law are no crimes.</p>
+      Duels, devil quests, hunting nobles, revenge and killing for the law are no crimes.</p>
       <ul>
         <li>Press <kbd>E</kbd> at a <b>law totem</b>, a blue pillar with a constable's helmet, and for ${LAW_QUEST_SECONDS / 60} minutes you hunt everyone who is wanted. If you have no weapon you are given one. There are law totems in every zone, they never move, and as many as like can take the quest.</li>
         <li>Killing someone who is wanted takes their <b>fine</b> from them: for a killing up to ${REVENGE_REWARD} coins, for stealing ${ROBBERY_FINE} times what was stolen, and for robbing crates ${ROBBERY_FINE} times what those were worth, if that is more.</li>

@@ -516,7 +516,8 @@ export class CombatRules extends OnSim {
     const byDevil = by?.quest?.kind === 'devil' && !this.samePack(by, q);
     // An angel who stops a devil.
     const angel = by?.quest?.kind === 'angel' && wasDevil;
-    const bounty = by && this.isPrey(by, q) ? this.bountyOn(q) : 0;
+    const noble = !!by && this.isPrey(by, q);
+    const bounty = noble ? this.bountyOn(q) : 0;
     const group = q.quest?.kind === 'survival' ? q.quest.group : undefined;
     const revenged = !!by && this.revengeFoe(by) === q;
     // (Who hunts for the law gets the fine for one crime, and that is settled.)
@@ -562,8 +563,8 @@ export class CombatRules extends OnSim {
       if (justice) q.crimes!.shift();
       // (Their victim punished them: that counts for one of the crimes against that victim.)
       if (revenged) this.settleCrime(q, by);
-      // Any other killing that the victim can take revenge for is against the law.
-      if (q.revengeOn === by.id) this.breakLaw(by, q, this.revengePay(q.pos, cargo));
+      // Any other killing that the victim can take revenge for is against the law. (Nobles are there to be hunted.)
+      if (q.revengeOn === by.id && !noble) this.breakLaw(by, q, this.revengePay(q.pos, cargo));
       // It all comes out of the victim's pocket: killing makes no new coins, or friends could kill each other for them.
       // What it takes depends on where the victim falls.
       const here = this.payAt(q.pos);

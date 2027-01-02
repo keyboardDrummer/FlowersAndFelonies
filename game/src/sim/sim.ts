@@ -87,8 +87,8 @@ export function payIn(zone: Zone) {
     // What is taken from other players, at most (see takeCoins).
     kill: dangerous(MAX_KILL_LOOT),
     devil: dangerous(COINS_PER_DEVIL),
-    // (Also where fighting pays nothing: that someone comes after you is what keeps people from killing for a crate.)
-    revenge: dangerous(REVENGE_REWARD) || REVENGE_REWARD,
+    // (The same everywhere: it is there to make killing for gain not worth it, in any zone.)
+    revenge: REVENGE_REWARD,
     survival: dangerous(SURVIVAL_PAY),
     duel: dangerous(DUEL_STAKE),
     // The same everywhere: it must stay below what a shack costs, or friends could build shacks for each other to wreck.
