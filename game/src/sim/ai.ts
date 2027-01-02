@@ -460,26 +460,26 @@ const SHOP_SHARE = 1 / 3;
  */
 export const PREFERENCE = {
   // Gathering flowers is quiet work: hermits like it most.
-  hunt: { peaceful: { solo: 6.7, team: 4.9 }, aggressive: 4.5 },
+  hunt: { peaceful: { solo: 2.5, team: 1.9 }, aggressive: 1.7 },
   // A pigeon shoot is about aim, which the aggressive like a little more.
-  shoot: { peaceful: 1.5, aggressive: 1.6 },
+  shoot: { peaceful: 1.9, aggressive: 2 },
   // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
   // (It leaves so little that training all but wrote it off.)
-  crown: { peaceful: { solo: 0.24, team: 0.18 }, aggressive: { solo: 0.24, team: 0.21 } },
+  crown: { peaceful: { solo: 0.084, team: 0.063 }, aggressive: { solo: 0.084, team: 0.073 } },
   // Golf is a race that takes a good aim, and everyone plays for themselves in company.
-  golf: { peaceful: 1.3, aggressive: 1.4 },
+  golf: { peaceful: 4.7, aggressive: 5.1 },
   // Keep-up is team play.
-  ball: { solo: 0.65, team: 1.3 },
+  ball: { solo: 1.3, team: 2.7 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
   devil: { peaceful: 1.6, aggressive: { solo: 4.2, team: 2.6 } },
   // An angel protects others.
   angel: { peaceful: { solo: 1.3, team: 1.9 }, aggressive: { solo: 1.3, team: 2.8 } },
   // Picking pockets is a loner's trade, and most of all a lone wolf's.
-  thief: { peaceful: { solo: 1.6, team: 0.6 }, aggressive: { solo: 2, team: 0.6 } },
+  thief: { peaceful: { solo: 0.9, team: 0.34 }, aggressive: { solo: 1.1, team: 0.34 } },
   // Nobility is long and safest in numbers.
-  survival: { solo: 0.9, team: 1.9 },
+  survival: { solo: 1.1, team: 2.4 },
   /** Going after a killer for someone else: for those who help and can fight. */
-  law: { peaceful: { solo: 0.5, team: 1.3 }, aggressive: { solo: 1.3, team: 3 } },
+  law: { peaceful: { solo: 0.46, team: 1.2 }, aggressive: { solo: 1.2, team: 2.8 } },
 } satisfies Record<string, Lean>;
 
 /** Chance that it hides from a devil it spots unless its own caution is set. */
