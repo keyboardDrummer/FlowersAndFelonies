@@ -20,6 +20,7 @@ import {
   REVENGE_REWARD,
   ROBBERY_FINE,
   Sim,
+  STEAL_SECONDS,
   Totem,
 } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
@@ -277,6 +278,17 @@ describe('the wagon', () => {
     }
   });
 
+  it('can be stolen from behind the back of its driver, a crate at a time', () => {
+    const { sim, ann, bea, home, away, wagon } = setup();
+    load(sim, ann, home, away, 4);
+    getOn(sim, ann);
+    bea.pos = add(wagon.pos, v(-Math.sin(wagon.heading) * 1.9, -Math.cos(wagon.heading) * 1.9));
+    const hold = (seconds: number, input: Partial<PlayerInput>) => run(sim, seconds, [[bea, { sneak: true, ...input }]]);
+    hold(2, {});
+    hold(STEAL_SECONDS + 0.3, { interact: true });
+    expect([sim.cargoOf(ann).length, bea.crate !== null, sim.isOutlaw(bea)]).toEqual([3, true, true]);
+  });
+
   it('costs who robs it twice what the load was worth, when its driver takes revenge or the law does', () => {
     for (const law of [false, true]) {
       const { sim, ann, bea, home, away } = setup();
@@ -288,12 +300,11 @@ describe('the wagon', () => {
       bea.coins = 5000;
       ann.coins = cy.coins = 0;
       sim.kill(ann, bea, 'sword', 'sword');
-      const t: Totem = { id: 9999, kind: law ? 'revive' : 'judge', pos: { ...ann.pos }, readyAt: 0, charges: 1 };
+      const t: Totem = { id: 9999, kind: law ? 'law' : 'judge', pos: { ...ann.pos }, readyAt: 0, charges: 1 };
       sim.totems.push(t);
-      sim.useTotem(ann, t);
-      if (law) sim.useTotem(cy, sim.totems.find((x) => x.kind === 'law')!);
+      sim.useTotem(law ? cy : ann, t);
       const hunter = law ? cy : ann;
-      expect(hunter.quest?.kind).toBe('revenge');
+      expect(hunter.quest?.kind).toBe(law ? 'law' : 'revenge');
       sim.kill(bea, hunter, 'sword', 'sword');
       expect([hunter.coins, bea.coins]).toEqual([ROBBERY_FINE * worth, 5000 - ROBBERY_FINE * worth]);
       // Killed without a load the next time, it is the usual again.

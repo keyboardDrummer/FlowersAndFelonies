@@ -250,7 +250,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Golf | 200, 120, 80, then 40 for each next one in the hole before time is up. A hole takes about 1.5 minutes with bots (countdown 15 s, first ball in after 50 s, last call 30 s), so 6 players share up to 520 a hole: about 55 a minute each. In a full game a bot earns about 70 a minute of golf at the start and in the average zone, the walk to the tee included | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
-| Revenge kill, or for a law totem | from the killer: 150 | competitive dangerous |
+| Revenge kill, or for the law | from the killer: 150, or 2 × what the crates or coins were worth that they took | competitive dangerous |
 | Nobility | from everyone within 70 m of a noble, every 5 s for 300 s: up to 10 each, shared equally by the nobles. Whoever kills a noble takes twice what the taxes brought that noble, or all they have | competitive dangerous |
 | Duel | from the loser: 150 | competitive dangerous |
 | Lightning glass | 30 a piece, where a bolt struck | competitive safe |
@@ -881,7 +881,7 @@ someone presses E, and packs go where the most buildings are for the walk. Measu
 - For bigger packs: `PACK_WAIT` (20 s) and `PACK_ENOUGH` (4), how long and for how many bots wait.
 - With fewer than three devil totems, bots do not pay for protection of their shops (S7).
 
-**The law** (`rules/revenge.ts`). In the warzone 1.1 law totems a minute come up; 0.9 are taken, and 0.6 of those end with the killer dead. In the average
+**The law** (`rules/revenge.ts`) as it was until 2027-01-02, when a law totem was for one killer and stood where the victim came back. Not measured again since everyone who broke the law can be hunted. In the warzone 1.1 law totems a minute come up; 0.9 are taken, and 0.6 of those end with the killer dead. In the average
 zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what a revenge does (150, from the killer), so it makes no new coins.
 
 ## Favorite zones

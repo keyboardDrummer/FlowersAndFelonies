@@ -31,7 +31,6 @@ import {
 } from './sim/math';
 import {
   ANGEL_QUEST_SECONDS,
-  THIEF_QUEST_SECONDS,
   bikeName,
   BLOOM_RADIUS,
   bloomPos,
@@ -43,6 +42,7 @@ import {
   FLOWER_RITUAL_SECONDS,
   GameResult,
   ghostOnly,
+  LAW_QUEST_SECONDS,
   PACK_NEWS_RANGE,
   PACK_SECONDS,
   Player,
@@ -51,9 +51,11 @@ import {
   shareOf,
   Sim,
   STILL_SECONDS,
+  THIEF_QUEST_SECONDS,
   Totem,
   TotemKind,
   TotemMemory,
+  WANTED_SECONDS,
 } from './sim/sim';
 import { EMOTES } from './sim/emotes';
 import { MEAT_SECONDS, running } from './sim/bull';
@@ -140,6 +142,7 @@ const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
   { kind: 'survival', key: '5', label: '<span class="survival">Nobility</span> totem' },
+  { kind: 'law', key: '8', label: '<span class="law">Law</span> totem' },
   { kind: 'thief', key: '7', label: '<span class="thief">Thief</span> totem' },
   { kind: 'challenge', key: '6', label: '<span class="challenge">Challenge</span> totem' },
 ];
@@ -183,7 +186,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['contract', 'contract to take'],
   ['devil', 'devil totem'],
   ['angel', 'angel totem'],
-  ['thief', 'thief totem: without it nobody can pick pockets'],
+  ['thief', 'thief totem: makes stealing legal'],
   ['survival', 'nobility totem'],
   ['law', 'law totem'],
   ['challenge', 'challenge totem: harder games, more pay'],
@@ -548,7 +551,7 @@ export class Hud {
     this.sense.style.width = `${(me.senseEnergy / senseMax(me.skills)) * 100}%`;
     const cheapest = me.ghost ? SENSE_COST.revive : Math.min(SENSE_COST.flowerGuide, SENSE_COST.any);
     this.sense.classList.toggle('low', me.senseEnergy < cheapest);
-    const senseKey = me.ghost ? (sim.canTakeRevenge(me) ? 'avenger' : 'ghost') : me.quest?.kind === 'revenge' ? 'revenge' : 'alive';
+    const senseKey = me.ghost ? (sim.canTakeRevenge(me) ? 'avenger' : 'ghost') : me.quest?.kind === 'revenge' ? 'revenge' : me.quest?.kind === 'law' ? 'law' : 'alive';
     if (this.senseKey !== senseKey) {
       this.senseKey = senseKey;
       this.senseLabel.innerHTML =
@@ -558,6 +561,8 @@ export class Hud {
             ? 'Sixth sense · <kbd>Q</kbd> the way back · <kbd>G</kbd> friends'
             : senseKey === 'revenge'
               ? 'Sixth sense · <kbd>Q</kbd> your killer · <kbd>T</kbd> totem · <kbd>G</kbd> friends'
+              : senseKey === 'law'
+                ? 'Sixth sense · <kbd>Q</kbd> nearest outlaw · <kbd>T</kbd> totem · <kbd>G</kbd> friends'
               : 'Sixth sense · <kbd>T</kbd> totem · <kbd>G</kbd> friends · <kbd>B</kbd> rituals · <kbd>Z</kbd> build · <kbd>J</kbd> contracts';
     }
     if (this.ritualMenuOpen) {
@@ -620,7 +625,7 @@ export class Hud {
     }
     // Your duel opponent or your killer, for the few seconds the compass shows them.
     for (const { foe, kind } of sim.foeCompasses(me)) {
-      const who = kind === 'mark' ? 'Your target' : kind === 'revenge' ? (me.quest?.law === undefined ? 'Your killer' : 'The killer') : kind === 'devil' ? 'Devil' : 'Opponent';
+      const who = kind === 'mark' ? 'Your target' : kind === 'revenge' ? 'Your killer' : kind === 'law' ? 'Wanted:' : kind === 'devil' ? 'Devil' : 'Opponent';
       compassRows.push(
         `<div class="seek">${arrow(foe.pos, FOE_COLOR)}<span>${who} ${escapeHtml(foe.name)}${foe.ghost ? ' · a ghost for now' : ''} · ${Math.round(dist(me.pos, foe.pos))} m</span></div>`,
       );
@@ -726,8 +731,7 @@ export class Hud {
     const noWeapon = me.carried && me.carried !== 'shield' ? '' : ' · <span class="warn">you have no weapon to kill with</span>';
     const gate = sim.gateAt(me);
     // Whose pockets you are at, once you sneak.
-    // (Where nobody can become a thief, it says nothing about it.)
-    const mark = me.sneaking && (me.quest?.kind === 'thief' || sim.hasTotem('thief')) ? sim.stealMark(me) : undefined;
+    const mark = me.sneaking ? sim.stealMark(me) : undefined;
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
@@ -770,11 +774,11 @@ export class Hud {
         ? `<b>Nobility</b> in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · finish your quest first to join`
         : `<b>Nobility</b> in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay in the ring to join`;
     else if (totem?.kind === 'law')
-      prompt = `<kbd>E</kbd>: <b class="law">hunt ${escapeHtml(sim.player(totem.law!.foe)?.name ?? '')}</b> for the law, up to ${sim.revengePay(me.pos, totem.law!.robbedOf)} coins${me.carried === 'shield' ? ' · <span class="warn">a shield does not kill</span>' : ''}`;
-    else if (nearQuestTotem?.law && !me.quest && !me.ghost)
-      prompt = nearQuestTotem.law.foe === me.id ? '<b class="law">Law totem</b>: whoever takes it hunts you' : '<b class="law">Law totem</b>: someone else can hunt your killer';
+      prompt = `<kbd>E</kbd>: <b class="law">hunt for the law</b> for ${fmt(LAW_QUEST_SECONDS)}: kill who is wanted, and take their fine${me.carried === 'shield' ? ' · <span class="warn">a shield does not kill</span>' : ''}`;
+    else if (nearQuestTotem?.kind === 'law' && !me.quest && !me.ghost)
+      prompt = `<b class="law">Law totem</b>: ${sim.isOutlaw(me) ? 'whoever takes its quest hunts you' : 'nobody broke the law now'}`;
     else if (totem?.kind === 'thief')
-      prompt = `<kbd>E</kbd>: become a <b class="thief">thief</b> for ${fmt(THIEF_QUEST_SECONDS)} · then sneak up behind people and pick their pockets`;
+      prompt = `<kbd>E</kbd>: become a <b class="thief">thief</b> for ${fmt(THIEF_QUEST_SECONDS)} · then stealing from people is no crime`;
     else if (totem?.kind === 'angel')
       prompt = `<kbd>E</kbd>: become an <b class="angel">angel</b> for ${fmt(ANGEL_QUEST_SECONDS)} · kill or disarm devils${me.carried ? '' : ' · <span class="warn">you have no weapon</span>'}`;
     else if (totem?.kind === 'challenge')
@@ -795,7 +799,7 @@ export class Hud {
     } else if (mark)
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
-        : `Hold <kbd>E</kbd>: steal from ${escapeHtml(mark.victim.name)} · stay behind them`;
+        : `Hold <kbd>E</kbd>: steal ${sim.cargoToSteal(me, mark.victim) ? 'a crate ' : ''}from ${escapeHtml(mark.victim.name)} · stay behind them${me.quest?.kind === 'thief' ? '' : ' · <span class="warn">against the law</span>'}`;
     else if (gate && sim.gateOf(gate))
       prompt = sim.warpProgress(me) > 0
         ? `Teleporting… · ${Math.round(sim.warpProgress(me) * 100)}%`
@@ -1058,7 +1062,7 @@ export class Hud {
       if (e.type === 'stealCaught' && e.involves.includes(this.me.id)) this.pop(escapeHtml(own ? e.text.replace(this.me.name, 'You') : `${this.sim.player(e.involves[0])?.name ?? 'Someone'} turned around and caught you!`), own ? '' : 'threat');
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
       if (own && e.type === 'karma') this.pop(`☯ ${escapeHtml(e.text.replace(this.me.name, 'You'))}`, 'threat');
-      if (own && e.type === 'law') this.pop('⚖ You left your revenge to the law<br><small>Someone else can go after your killer at the law totem here</small>');
+      if (own && e.type === 'law') this.pop(`⚖ You broke the law!<br><small>For ${WANTED_SECONDS / 60} minutes anyone can hunt you for it, and take your fine</small>`, 'threat');
       if (e.type === 'challenge' && e.involves.includes(this.me.id)) this.pop(`⚡ ${escapeHtml(own ? e.text.replace(this.me.name, 'You') : e.text)}`);
       if (e.type === 'challengeEnd' && e.involves.includes(this.me.id)) this.pop(`⚡ ${escapeHtml(e.text)}`);
       if (own && e.type === 'village') this.pop(`⚔ ${escapeHtml(e.text.replace(`${this.me.name} belongs`, 'You belong'))}`);
@@ -1096,12 +1100,14 @@ export class Hud {
     this.avengers = new Set(avengers.map((q) => q.id));
     if (fresh.length) {
       const names = fresh.map((q) => `<b>${escapeHtml(q.name)}</b>`).join(' and ');
-      this.pop(`⚠ ${names} ${fresh.every((q) => q.quest!.law === undefined) ? 'swore revenge on you' : `${fresh.length === 1 ? 'is' : 'are'} after you`}!`, 'threat');
+      this.pop(`⚠ ${names} ${fresh.every((q) => q.quest!.kind === 'revenge') ? 'swore revenge on you' : `${fresh.length === 1 ? 'is' : 'are'} after you`}!`, 'threat');
     }
     const bones = bonesWarning(sim, this.me);
     const lines = avengers.map(
-      (q) => `⚠ <b>${escapeHtml(q.name)}</b> ${q.quest!.law === undefined ? 'wants revenge' : 'hunts you for the law'} · ${fmt(q.quest!.until - sim.time)}`,
+      (q) => `⚠ <b>${escapeHtml(q.name)}</b> ${q.quest!.kind === 'revenge' ? 'wants revenge' : 'hunts you for the law'} · ${fmt(q.quest!.until - sim.time)}`,
     );
+    const crimes = this.me.crimes ?? [];
+    if (crimes.length) lines.unshift(`⚖ You are <b>wanted</b>${crimes.length > 1 ? ` for ${crimes.length} crimes` : ''} · ${fmt(crimes.at(-1)!.until - sim.time)}`);
     // Someone took a contract to kill you: you learn who paid, not who is coming.
     for (const o of sim.contracts) {
       if (o.kind === 'kill' && o.target === this.me.id && o.takers.length)

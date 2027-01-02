@@ -86,7 +86,7 @@ import { StableLead } from './stables';
 import { Mason, MasonLead } from './mason';
 import { WolfGuard } from './wolfGuard';
 import { Wolf, WOLF_LENGTH, WOLF_SIGHT } from './wolves';
-import { BIKE_TOP } from './bike';
+import { BIKE_REACH, BIKE_TOP } from './bike';
 import { Carter } from './carter';
 import { Trader } from './trader';
 import {
@@ -1663,7 +1663,7 @@ export class BotBrain {
     const q = questOf(p);
     if (q === 'survival') return 'survive';
     if (this.gang && (!q || q === 'devil')) return 'gang';
-    if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
+    if (q === 'devil' || q === 'duel' || q === 'revenge' || q === 'law') return 'devil';
     if (q === 'angel') return 'angel';
     // (Whoever it is after, or on the way to where people are.)
     if (q === 'thief') {
@@ -1881,8 +1881,8 @@ export class BotBrain {
         if (t.kind === 'revive' || t.kind === 'judge' || t.kind === 'challenge') continue;
         const at = this.totemPos(t);
         if (!at || !this.atHome(at)) continue;
-        // (The law is for bots that fight, and not on itself or for itself.)
-        if (t.kind === 'law' && !sim.canEnforce(p, t)) continue;
+        // (Only when there is someone to hunt who can pay.)
+        if (t.kind === 'law' && !(sim.canEnforce(p) && sim.outlaws(p).some((q) => sim.fineOn(q) > 0 && this.atHome(q.pos)))) continue;
         let k = pref(t.kind);
         // These quests take a weapon of your own: anything will do for an angel, a devil needs more than a shield.
         // (With a pack that others wait for it can go without: see fitsPack.)
@@ -1967,7 +1967,7 @@ export class BotBrain {
   /** Whether q is out to kill this bot: a devil, or someone on a revenge against it, their own or the law's. */
   private threat(q: Player): boolean {
     if (q.ghost || !q.quest) return false;
-    return q.quest.kind === 'devil' || (q.quest.kind === 'revenge' && q.quest.foe === this.player.id);
+    return q.quest.kind === 'devil' || (q.quest.kind === 'revenge' && q.quest.foe === this.player.id) || (q.quest.kind === 'law' && this.sim.isOutlaw(this.player));
   }
 
   /** The chance that it hides from a threat: its own caution if it has one, otherwise by its aggression. */
@@ -2652,7 +2652,7 @@ export class BotBrain {
     if (this.only) return false;
     // On a quest with only the slingshot, or on a quest to kill with only a shield, which cannot: it needs a weapon.
     // (An angel's shield will do: disarming a devil pays as much as killing one.)
-    const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'revenge';
+    const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'revenge' || p.quest?.kind === 'law';
     const unarmed = p.carried === null;
     if (!unarmed) this.armedLife = p.stats.deaths;
     // Lost its weapon to a shield (it had one this life), or on a quest, with only the slingshot: it re-arms.
@@ -3050,10 +3050,13 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     const revenge = p.quest?.kind === 'revenge';
+    const law = p.quest?.kind === 'law';
     const marks = this.mode === 'mark' ? sim.marksOf(p).filter((q) => !q.ghost).sort((a, b) => dist(p.pos, a.pos) - dist(p.pos, b.pos)) : [];
     const mark = marks.find((q) => q.id === p.markSense?.id) ?? marks[0];
-    const foe = mark ?? (revenge ? sim.revengeFoe(p) : sim.duelFoe(p));
-    if (!foe) return;
+    const wanted = law ? sim.outlaws(p).filter((q) => sim.fineOn(q) > 0 && this.atHome(q.pos)) : [];
+    const foe = mark ?? (revenge ? sim.revengeFoe(p) : law ? wanted.find((q) => sim.canSeePlayer(p, q)) ?? wanted[0] : sim.duelFoe(p));
+    // (Nobody to hunt for the law right now.)
+    if (!foe) return this.gather(input);
     const inSight = !foe.ghost && sim.canSeePlayer(p, foe) && within(p.pos, foe.pos, DUEL_SIGHT);
     if (inSight || sim.foeCompasses(p).some((c) => c.foe === foe)) this.foeTrail = { pos: { ...foe.pos }, t: sim.time };
     if (inSight) {
@@ -3069,14 +3072,14 @@ export class BotBrain {
     }
     this.foeTrail = null;
     // Lost them: sense them again, or gather flowers until the Sixth sense allows it.
-    if ((revenge || mark) && !foe.ghost && p.senseEnergy >= SENSE_COST.revenge) input.sense = true;
-    else if (!revenge && sim.canRitual(p, 'compass')) this.ritualWanted = 'compass';
+    if ((revenge || law || mark) && !foe.ghost && p.senseEnergy >= SENSE_COST.revenge) input.sense = true;
+    else if (!revenge && !law && sim.canRitual(p, 'compass')) this.ritualWanted = 'compass';
     else this.gather(input);
   }
 
   private devil(input: PlayerInput) {
     const p = this.player;
-    if (questOf(p) === 'duel' || p.quest?.kind === 'revenge') {
+    if (questOf(p) === 'duel' || p.quest?.kind === 'revenge' || p.quest?.kind === 'law') {
       this.pursue(input);
       return;
     }
@@ -3935,7 +3938,7 @@ export class BotBrain {
   /** Whether q is worth sneaking up on: in sight, this close, with coins on their name tag, and not out to kill. */
   private robbable(q: Player, range: number): boolean {
     const { sim, player: p } = this;
-    if (q === p || q.ghost || !within(p.pos, q.pos, range) || q.coins < STEAL_WORTH || this.outOfReach(q) || this.threat(q)) return false;
+    if (q === p || q.ghost || !within(p.pos, q.pos, range) || (q.coins < STEAL_WORTH && !sim.cargoToSteal(p, q)) || this.outOfReach(q) || this.threat(q)) return false;
     return (this.emptyPockets.get(q.id) ?? 0) <= sim.time && sim.canSeePlayer(p, q);
   }
 
@@ -3960,7 +3963,10 @@ export class BotBrain {
     const d = dist(p.pos, q.pos);
     const toP = heading(sub(p.pos, q.pos));
     input.sneak = d < STEAL_SNEAK;
-    if (sim.atPockets(p, q)) {
+    // At a wagon, where the crates are.
+    const wagon = sim.cargoToSteal(p, q) ? sim.wagonOf(q) : undefined;
+    if (wagon && !sim.inReach(p, q) && dist(p.pos, wagon.pos) > BIKE_REACH - 0.4) return this.moveTo(input, wagon.pos, false);
+    if (sim.inReach(p, q) || p.steal?.victim === q.id) {
       input.face = toP + Math.PI;
       const why = sim.stealProblem(p, q);
       if (q.robbed) {
@@ -3971,7 +3977,7 @@ export class BotBrain {
       if (!why) input.interact = input.pickpocket = true;
       // Right behind their back, and along with them when they turn or move.
       const back = add(q.pos, scale(fromHeading(q.facing), 0.9 - STEAL_RANGE));
-      if (dist(p.pos, back) > 0.25) this.steer(input, back, false);
+      if (!wagon && dist(p.pos, back) > 0.25) this.steer(input, back, false);
       return;
     }
     if (!sim.inView(q, p.pos)) {

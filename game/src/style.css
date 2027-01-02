@@ -105,6 +105,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #seek-menu .challenge, #found .challenge, #status .challenge { color: #8a35d0; font-weight: bold; }
 #prompt .challenge { color: #dcb0ff; }
 #seek-menu .survival { color: #d9631a; font-weight: bold; }
+#seek-menu .law { color: #2a62cf; font-weight: bold; }
 #seek-menu .thief { color: #0f7f5c; font-weight: bold; }
 #seek-menu .friend, #ritual-menu .friend, #build-menu .friend { color: #1e9e4c; font-weight: bold; }
 #seek-menu .small, #ritual-menu .small, #build-menu .small { margin: 8px 0 0; font-size: 12px; color: #6b6b5a; }
@@ -184,6 +185,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .marker-label.totem.angel { background: #c9991a; }
 .marker-label.totem.revive { background: #2a8fa0; }
 .marker-label.totem.survival { background: #b8560f; }
+.player-label .side.wanted { background: #2b4a86; color: #fff; border-radius: 6px; padding: 0 4px; }
 .marker-label.totem.thief { background: #0f7f5c; }
 #status .devil { color: #c62828; }
 #status .angel { color: #b8860b; }

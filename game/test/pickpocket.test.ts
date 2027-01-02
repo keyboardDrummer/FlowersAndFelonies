@@ -189,12 +189,9 @@ describe('pickpocketing', () => {
     expect(thief.coins).toBe(loot(300));
   });
 
-  it('takes the quest of a thief totem: without it nobody can', () => {
-    const { sim, thief, victim } = setup();
+  it('is allowed for a while with the quest of a thief totem', () => {
+    const { sim, thief } = setup();
     thief.quest = null;
-    hold(sim, STEAL_SECONDS + 1, { [thief.id]: grab });
-    expect([thief.coins, victim.coins]).toEqual([0, 300]);
-    expect(sim.stealMark(thief)!.problem).toMatch(/thief totem/);
     // The totem gives it for a while, and moves elsewhere.
     sim.totems.push({ id: 99, kind: 'thief', pos: { ...thief.pos }, readyAt: 0, charges: 1 });
     hold(sim, 0.1, {});
@@ -206,7 +203,20 @@ describe('pickpocketing', () => {
     expect([thief.coins, thief.quest!.count]).toEqual([loot(300), loot(300)]);
     hold(sim, THIEF_QUEST_SECONDS, {});
     expect(thief.quest).toBeNull();
-    expect(sim.stealMark(thief)?.problem ?? 'thief totem').toMatch(/thief totem/);
+    expect(sim.isOutlaw(thief)).toBe(false);
+  });
+
+  it('takes the crate that someone carries, in place of their coins', () => {
+    for (const quest of [true, false]) {
+      const { sim, thief, victim } = setup();
+      if (!quest) thief.quest = null;
+      const c = { id: 1, goods: 'cheese' as const, town: 'A', from: -5, made: add(victim.pos, v(100, 0)), to: -6, pos: { ...victim.pos }, slot: null, carrier: victim.id, wagon: null, until: null };
+      sim.crates.push(c);
+      victim.crate = 1;
+      hold(sim, STEAL_SECONDS + 0.2, { [thief.id]: grab });
+      expect([victim.crate, thief.crate, c.carrier, victim.coins]).toEqual([null, 1, thief.id, 300]);
+      expect(sim.isOutlaw(thief)).toBe(!quest);
+    }
   });
 
   it('bots on that quest sneak up on someone from in front and rob them, and without it they do not', () => {

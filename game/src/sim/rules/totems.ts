@@ -38,7 +38,7 @@ export const QUEST_TOTEM_RESPAWN = 15;
 /** A revival totem disappears when its last charge is used and appears somewhere else after this long. */
 export const REVIVE_TOTEM_RESPAWN = 3;
 /** Devils outnumber angels: fights should be common. The revival totems are counted from the map's area (see reviveTotemCount). */
-export const TOTEM_COUNTS: Record<'devil' | 'angel' | 'thief' | 'survival' | 'judge', number> = { devil: 4, angel: 2, thief: 2, survival: 2, judge: 2 };
+export const TOTEM_COUNTS: Record<'devil' | 'angel' | 'thief' | 'survival' | 'judge' | 'law', number> = { devil: 4, angel: 2, thief: 2, survival: 2, judge: 2, law: 2 };
 /**
  * How far, on average, a ghost is from the nearest revival totem. The map's area sets the number of revival
  * totems: a ghost at a random spot is about 0.44 * sqrt(area / count) from the nearest one that is there
@@ -80,8 +80,6 @@ export interface Totem {
   gatherBy?: number;
   /** A challenge totem: until when the games around it are harder (see ../challenge.ts). */
   challengeUntil?: number;
-  /** A law totem: the killer it is after, who they killed (player ids), and when it goes (see revenge.ts). */
-  law?: { foe: number; victim: number; until: number; robbedOf?: number };
 }
 /**
  * The totems someone has found: seen with their own eyes or reached with the finding
@@ -149,7 +147,8 @@ export class TotemRules extends OnSim {
   };
 
   static readonly mends = {
-    totems: (x: Partial<Totem>) => (x.kind && isTotemKind(x.kind) ? x : undefined),
+    // (Law totems once stood for one killer each, for a while.)
+    totems: (x: Partial<Totem> & { law?: unknown }) => (x.kind && isTotemKind(x.kind) && !x.law ? x : undefined),
   };
 
   /** The number of ghosts, averaged over about GHOST_AVERAGE_SECONDS. */
@@ -180,7 +179,14 @@ export class TotemRules extends OnSim {
         this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng, region), readyAt: 0, charges: 1 });
       }
     }
-    // And so do thief totems, where there is someone to steal from: in a zone without them nobody picks pockets.
+    // And so do law totems, which stay where they are, in every zone.
+    const lawRng = new Rng(seed * 49979687 + 67);
+    for (const { zone, region } of world.regions) {
+      for (let i = 0; i < countsIn(zone).law; i++) {
+        this.totems.push({ id: this.nextTotemId++, kind: 'law', pos: this.findTotemSpot(undefined, lawRng, region), readyAt: 0, charges: 1 });
+      }
+    }
+    // And thief totems: without the quest of one, stealing is against the law.
     const thiefRng = new Rng(seed * 32452843 + 53);
     for (const { zone, region } of world.regions) {
       for (let i = 0; i < countsIn(zone).thief; i++) {
@@ -217,7 +223,7 @@ export class TotemRules extends OnSim {
     return this.totems.find((t) => {
       if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
       if (p.ghost) return t.kind === 'revive' || (t.kind === 'judge' && this.canTakeRevenge(p));
-      return t.kind !== 'revive' && t.kind !== 'judge' && (!p.quest || t.kind === 'challenge') && t.challengeUntil === undefined && t.gatherUntil === undefined && (t.kind !== 'law' || this.canEnforce(p, t));
+      return t.kind !== 'revive' && t.kind !== 'judge' && (!p.quest || t.kind === 'challenge') && t.challengeUntil === undefined && t.gatherUntil === undefined && (t.kind !== 'law' || this.canEnforce(p));
     });
   }
 
@@ -249,6 +255,7 @@ export class TotemRules extends OnSim {
     if (q.bones) return !this.isDown(q);
     // (A duel both agreed to: also where nothing is at stake.)
     if (this.duelFoe(p) === q || this.revengeFoe(p) === q) return true;
+    if (p.quest?.kind === 'law' && this.fineOn(q) > 0) return true;
     // Whoever carries a crate, or drives a wagon with some, loses it, and it pays whoever brings it to a town.
     if (this.cargoOf(q).length && !this.samePack(p, q)) return true;
     if (!this.fightingPays(q.pos)) return false;
@@ -281,8 +288,7 @@ export class TotemRules extends OnSim {
   useTotem(this: Sim, p: Player, t: Totem) {
     p.seek = null;
     if (p.ghost) {
-      const foe = this.player(p.revengeOn ?? -1);
-      const killer = t.kind === 'judge' ? foe : undefined;
+      const killer = t.kind === 'judge' ? this.player(p.revengeOn ?? -1) : undefined;
       this.revive(p, t);
       if (killer) {
         // Revenge: back to life, with a quest on the killer and a first glimpse of where they are.
@@ -291,8 +297,6 @@ export class TotemRules extends OnSim {
         // No charges: the judge stays where it is, for the next ghost.
       } else {
         this.log('revive', `${p.name} came back to life at a revival totem`, 'info', [p.id], t.pos);
-        // It leaves its revenge to whoever wants to take it.
-        if (foe) this.placeLawTotem(p, foe, t.pos);
         // (A totem from an older host may have no charges: it has one.)
         t.charges = (t.charges ?? 1) - 1;
         if (t.charges <= 0) this.relocateTotem(t, REVIVE_TOTEM_RESPAWN);
@@ -357,7 +361,11 @@ export class TotemRules extends OnSim {
     }
     if (q.kind === 'revenge') {
       const foe = q.foe !== undefined ? this.player(q.foe) : undefined;
-      this.log('questEnd', `${p.name}'s ${q.law === undefined ? 'revenge' : 'hunt'}${foe ? ` on ${foe.name}` : ''} is over: ${foe ? "time's up" : 'they left'}`, 'info', [p.id]);
+      this.log('questEnd', `${p.name}'s revenge${foe ? ` on ${foe.name}` : ''} is over: ${foe ? "time's up" : 'they left'}`, 'info', [p.id]);
+      return;
+    }
+    if (q.kind === 'law') {
+      this.log('questEnd', `${p.name} no longer hunts for the law: ${q.count} crime${q.count === 1 ? '' : 's'} punished`, q.count ? 'good' : 'info', [p.id]);
       return;
     }
     if (q.kind === 'thief') {

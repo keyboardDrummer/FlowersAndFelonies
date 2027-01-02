@@ -519,7 +519,9 @@ export class CombatRules extends OnSim {
     const bounty = by && this.isPrey(by, q) ? this.bountyOn(q) : 0;
     const group = q.quest?.kind === 'survival' ? q.quest.group : undefined;
     const revenged = !!by && this.revengeFoe(by) === q;
-    const justice = revenged && by.quest!.law !== undefined;
+    // (Who hunts for the law gets the fine for one crime, and that is settled.)
+    const justice = !!by && !revenged && !duelWin && by.quest?.kind === 'law' && this.isOutlaw(q);
+    const penalty = justice ? this.fineOn(q) : 0;
     if (foe) this.finishDuel(q, foe, duelWin ? foe : null, `${q.name} was killed by someone else`);
     this.stopSeekingDuel(q);
     q.ritual = null;
@@ -551,16 +553,21 @@ export class CombatRules extends OnSim {
     q.stats.deaths++;
     // The victim may take revenge as a ghost; not for a duel it agreed to, not for a revenge kill, not on a devil,
     // and not as a devil on the angel who stopped it.
-    q.revengeOn = by && !duelWin && !revenged && !byDevil && !angel ? by.id : null;
+    q.revengeOn = by && !duelWin && !revenged && !byDevil && !angel && !justice ? by.id : null;
     if (cargo || q.robbedOf) q.robbedOf = cargo;
     let bonus = '';
     if (by) {
       by.stats.kills++;
-      if (byDevil || angel) by.quest!.count++;
+      if (byDevil || angel || justice) by.quest!.count++;
+      if (justice) q.crimes!.shift();
+      // (Their victim punished them: that counts for one of the crimes against that victim.)
+      if (revenged) this.settleCrime(q, by);
+      // Any other killing that the victim can take revenge for is against the law.
+      if (q.revengeOn === by.id) this.breakLaw(by, q, this.revengePay(q.pos, cargo));
       // It all comes out of the victim's pocket: killing makes no new coins, or friends could kill each other for them.
       // What it takes depends on where the victim falls.
       const here = this.payAt(q.pos);
-      bonus = this.rob(q, by, (revenged ? this.revengePay(q.pos, fine) : byDevil ? this.killLoot(q) : angel ? here.devil : 0) + bounty);
+      bonus = this.rob(q, by, (revenged ? this.revengePay(q.pos, fine) : byDevil ? this.killLoot(q) : angel ? here.devil : penalty) + bounty);
     }
     const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : how === 'wolf' ? 'killed' : 'struck';
     this.log(

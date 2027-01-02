@@ -1,4 +1,6 @@
 /** Pickpocketing. */
+import { BIKE_REACH } from '../bike';
+import { Crate, crateName } from '../crates';
 import {
   dist,
   fromHeading,
@@ -8,11 +10,12 @@ import {
 } from '../math';
 import type { Sim } from '../sim';
 import { OnSim } from './onSim';
+import { ROBBERY_FINE } from './revenge';
 import { SPOT_GRACE, VIEW_COS } from './sneaking';
 import type { Player } from './types';
 
 /**
- * Only for who has the quest of a thief totem (see totems.ts): a zone without those has no thieves.
+ * With the quest of a thief totem (see totems.ts) it is allowed; without one it is against the law (see revenge.ts).
  * Sneak up behind someone who does not see you and hold E for STEAL_SECONDS to take some of
  * their coins. You have to stay close, in their blind spot and unseen by them all
  * that time (who else sees you does not matter), but you may walk along with them.
@@ -21,9 +24,9 @@ import type { Player } from './types';
  * Otherwise they notice STEAL_NOTICE_SECONDS after the theft, and are not told who it was.
  */
 export const STEAL_RANGE = 1.9;
-export const STEAL_SECONDS = 2.5;
+export const STEAL_SECONDS = 1.5;
 /** Short on purpose: enough to turn around for someone who pays attention, and easy to miss for anyone else. */
-export const STEAL_ALERT_SECONDS = 1.5;
+export const STEAL_ALERT_SECONDS = 1;
 /** Whoever is caught at it stays seen by their victim for this long, sneaking or not, and cannot try them again meanwhile. */
 export const STEAL_CAUGHT_SECONDS = 10;
 export const STEAL_NOTICE_SECONDS = 2;
@@ -49,13 +52,24 @@ export class PickpocketRules extends OnSim {
     return d <= STEAL_RANGE && rel.x * f.x + rel.z * f.z < VIEW_COS * d && !this.wallBetween(p.pos, q.pos);
   }
 
+  /** The crate p would steal from q: the one they carry, or one from the wagon they drive. It takes free hands. */
+  cargoToSteal(this: Sim, p: Player, q: Player): Crate | undefined {
+    return p.crate !== null || p.crown ? undefined : this.cargoOf(q).at(-1);
+  }
+
+  /** Whether p is where it can steal from q: at their back, or at the wagon they drive, out of their sight. */
+  inReach(this: Sim, p: Player, q: Player): boolean {
+    const b = this.wagonOf(q);
+    if (b && this.cargoToSteal(p, q)) return within(p.pos, b.pos, BIKE_REACH) && !this.inView(q, p.pos) && !this.wallBetween(p.pos, b.pos);
+    return this.atPockets(p, q);
+  }
+
   /** Why p cannot steal from q, whose back they are at; null when they can. */
   stealProblem(this: Sim, p: Player, q: Player): string | null {
-    if (p.quest?.kind !== 'thief') return 'you need the quest of a thief totem';
     if (p.hideWidth === null) return 'you have to sneak';
     if (this.canSeePlayer(q, p)) return 'they know you are there';
     if (q.robbed) return 'they were stolen from just now';
-    return loot(q.coins) > 0 ? null : 'they have nothing to steal';
+    return loot(q.coins) > 0 || this.cargoToSteal(p, q) ? null : 'they have nothing to steal';
   }
 
   /** The player whose pockets p is at, if any (one they can steal from first), and what stops them from stealing. */
@@ -65,7 +79,7 @@ export class PickpocketRules extends OnSim {
     if (this.usableTotem(p) || this.servable(p) || this.takeableCrown(p)) return undefined;
     let best: { victim: Player; problem: string | null } | undefined;
     for (const q of this.players) {
-      if (q === p || q.ghost || q.bones || this.aloft(q) || !this.atPockets(p, q)) continue;
+      if (q === p || q.ghost || q.bones || this.aloft(q) || !this.inReach(p, q)) continue;
       const problem = this.stealProblem(p, q);
       if (!best || (best.problem && !problem) || (!best.problem === !problem && dist(p.pos, q.pos) < dist(p.pos, best.victim.pos)))
         best = { victim: q, problem };
@@ -112,7 +126,9 @@ export class PickpocketRules extends OnSim {
       this.log('stealCaught', `${q.name} caught ${p.name} trying to steal`, 'info', [q.id, p.id], q.pos);
       return false;
     }
-    if (!this.atPockets(p, q) || this.stealProblem(p, q)) return false;
+    // (Once begun, it does not take their back any more: that they turn a little is fine, as long as they do not notice.)
+    const near = within(p.pos, q.pos, STEAL_RANGE) && !this.wallBetween(p.pos, q.pos);
+    if (!(near || this.inReach(p, q)) || this.stealProblem(p, q)) return false;
     if (!p.steal.alerted && this.time >= p.steal.end - STEAL_ALERT_SECONDS) {
       p.steal.alerted = true;
       this.log('stealAlert', `Someone is at ${q.name}'s pockets`, 'bad', [q.id], q.pos);
@@ -120,8 +136,21 @@ export class PickpocketRules extends OnSim {
     if (this.time < p.steal.end) return true;
     p.steal = null;
     this.robbing.add(p.id);
+    const crate = this.cargoToSteal(p, q);
+    if (crate) {
+      const worth = Math.max(0, ...this.crateBuyers(crate).map((t) => this.cratePay(crate, t.pos)));
+      if (q.crate === crate.id) q.crate = null;
+      this.takeCrate(p, crate);
+      if (p.quest?.kind === 'thief') p.quest.count += worth;
+      else this.breakLaw(p, q, ROBBERY_FINE * worth);
+      // (That they notice at once.)
+      q.robbed = { at: this.time, coins: 0, noticed: true };
+      this.log('robbed', `${q.name} was stolen from! A ${crateName(crate)} is gone`, 'bad', [q.id], q.pos);
+      return true;
+    }
     const coins = this.takeCoins(q, p, loot(q.coins, times), true);
     if (p.quest?.kind === 'thief') p.quest.count += coins;
+    else if (coins) this.breakLaw(p, q, ROBBERY_FINE * coins);
     q.robbed = { at: this.time, coins, noticed: false };
     this.log('steal', `${p.name} stole ${coins} coins from ${q.name}`, 'good', [p.id], p.pos);
     return true;

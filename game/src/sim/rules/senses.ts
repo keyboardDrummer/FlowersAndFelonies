@@ -41,7 +41,7 @@ export class SenseRules extends OnSim {
 
   /** Which totems a finding spell for this kind leads to. */
   seekMatches(this: Sim, p: Player, kind: SeekKind, t: Totem) {
-    if (t.kind === 'law' && !this.canEnforce(p, t)) return false;
+    if (t.kind === 'law' && kind === 'any' && !this.canEnforce(p)) return false;
     return kind === 'any' ? t.kind !== 'revive' && t.kind !== 'judge' && t.kind !== 'challenge' : t.kind === kind;
   }
 

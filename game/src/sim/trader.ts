@@ -193,7 +193,7 @@ export class Trader {
       this.job = null;
       if (!this.to || !sim.shacks.includes(this.to) || this.to.id === crate.from) this.to = this.best(crate)?.town ?? null;
       // Nowhere to go with it, or a duel or a quest that needs both hands: down it goes.
-      return !this.to || me.quest || me.duel ? this.press(input) : this.to.pos;
+      return !this.to || (me.quest && me.quest.kind !== 'thief') || me.duel ? this.press(input) : this.to.pos;
     }
     this.to = null;
     const c = this.job?.crate;

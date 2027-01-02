@@ -26,6 +26,7 @@ const OVER = [
   'cover',
   'crown',
   'devilSense',
+  'crimes',
   'duel',
   'duelSeek',
   'emote',

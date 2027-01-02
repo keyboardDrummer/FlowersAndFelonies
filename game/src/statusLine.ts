@@ -133,15 +133,16 @@ function questLine(sim: Sim, me: Player): StatusLine {
   if (q.kind === 'revenge') {
     const foe = sim.revengeFoe(me);
     const name = foe ? escapeHtml(foe.name) : 'nobody';
-    const law = q.law !== undefined;
     return line(
       'quests',
-      law ? 'law' : 'revenge',
-      `${law ? `<b class="law">The law</b>: hunt ${name}` : `<b class="devil">Revenge</b> on ${name}`} ${left}`,
+      'revenge',
+      `<b class="devil">Revenge</b> on ${name} ${left}`,
       cannotKill ?? `kill them for up to ${sim.revengePay(me.pos, q.robbedOf)} coins`,
       '<kbd>Q</kbd> shows the way',
     );
   }
+  if (q.kind === 'law')
+    return line('quests', 'law', `<b class="law">The law</b> ${left}`, cannotKill ?? 'kill who is wanted, for the fine', `${q.count} so far · <kbd>Q</kbd> shows the way`);
   if (q.kind === 'survival') {
     const payers = sim.taxpayers(sim.survivalGroup(me)).length;
     return line('quests', 'nobility', `<b class="survival">Nobility</b> ${left}`, payers ? 'stay near people: they pay you' : warn('nobody near to pay you: go where people are'), `<b>+${q.count}</b> so far`);
@@ -150,7 +151,7 @@ function questLine(sim: Sim, me: Player): StatusLine {
     const pack = sim.packOf(me).length > 1;
     return line('quests', 'devil', `<b class="devil">${pack ? 'Pack of devils' : 'Devil'}</b> ${left}`, cannotKill ?? 'kill players for their coins', `${q.count} kill${q.count === 1 ? '' : 's'}`);
   }
-  if (q.kind === 'thief') return line('sneaking', 'pockets', `<b class="thief">Thief</b> ${left}`, 'sneak up behind someone and hold <kbd>E</kbd>', `<b>+${q.count}</b> so far`);
+  if (q.kind === 'thief') return line('sneaking', 'pockets', `<b class="thief">Thief</b> ${left}`, 'sneak up behind someone and hold <kbd>E</kbd>: no crime now', `<b>+${q.count}</b> so far`);
   return line('quests', 'angel', `<b class="angel">Angel</b> ${left}`, cannot ?? 'kill or disarm devils, with red horns', `${q.count} so far`);
 }
 
