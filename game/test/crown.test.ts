@@ -73,7 +73,7 @@ const put = (p: { pos: Vec2; vel: Vec2 }, at: Vec2) => {
   p.vel = v(0, 0);
 };
 
-describe('telekleptomania', () => {
+describe('Coin Magnet', () => {
   it('whoever takes it is seen by nobody for a moment, also by those close by', () => {
     const { sim, spot, a, b, c } = setup();
     put(b, add(c, v(3, 0)));

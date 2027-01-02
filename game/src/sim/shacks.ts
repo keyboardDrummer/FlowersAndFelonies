@@ -45,6 +45,7 @@ export {
   TOWN_SHOP_HITS,
 } from '../buildings/building';
 import type { ReviverFor } from '../buildings/revivalTotem';
+export * from '../buildings/challengeTotem';
 export * from '../buildings/mapTable';
 export * from '../buildings/hovel';
 export * from '../buildings/stable';
@@ -107,6 +108,8 @@ export interface Shack {
   lifeAt?: number;
   /** A town square: the guild that owns the town (id), if any (see rules/guilds.ts). A revival totem: the guild of its owner. */
   guild?: number;
+  /** A challenge totem only: until when the games around it are harder (see challenge.ts). Left out: nobody challenged the gods. */
+  challengeUntil?: number;
   /** A monument only: its size, looks and text. */
   monument?: Monument;
   /** A waypoint only: the older waypoints (ids) its builder ran a road to. Those that are gone no longer count. */

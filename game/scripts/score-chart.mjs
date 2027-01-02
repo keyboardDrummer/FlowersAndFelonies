@@ -21,7 +21,7 @@ const GAMES = [
   ['Trade', 6, 4, 'r', 'Bringing crates is honest work, but you can be robbed'],
   ['Bone curse', 8, 4, 'r', 'Costs coins, not your life'],
   ['Pickpocketing', 10, 4, 'r', 'Pure theft'],
-  ['Telekleptomania', 10, 5, 'r', 'Pure theft, and you can lose all you stole'],
+  ['Coin Magnet', 10, 5, 'r', 'Pure theft, and you can lose all you stole'],
   ['Guarding, defending a village', 6, 8, 'l', 'Protecting people by fighting others'],
   ['Robbing crates', 9, 8, 'r', 'You take goods by force'],
   ['Angel quest', 6, 9, 'l', 'Protecting people by fighting devils'],
@@ -47,7 +47,7 @@ const TIME = [
   ['Golf', 'Golf', 'Safe', 'Competitive', [0, 0, 0, 35, 4, 2, 63, 15, 7]],
   ['Mushrooms', 'Mushrooms', 'Safe', 'Competitive', [0, 0, 0, 8, 1, 1, 15, 5, 3]],
   ['Pickpocketing', 'Pickpocketing', 'Risky', 'Competitive', [0, 0, 0, 0, 10, 9, 0, 13, 14]],
-  ['Telekleptomania', 'Telekleptomania', 'Risky', 'Competitive', [0, 0, 0, 0, 5, 5, 0, 7, 5]],
+  ['Coin Magnet', 'Coin Magnet', 'Risky', 'Competitive', [0, 0, 0, 0, 5, 5, 0, 7, 5]],
   ['Trade', 'Trade', 'Risky', 'Competitive', [0, 0, 0, 0, 5, 6, 0, 5, 5]],
   ['Bone curse', 'Bone curse', 'Risky', 'Competitive', [0, 0, 0, 0, 0, 0, 0, 0, 1]],
   ['Fighting wolves', 'Fighting wolves', 'Dangerous', 'Cooperative', [0, 40, 50, 0, 10, 18, 0, 0, 0]],
@@ -130,7 +130,7 @@ function bars() {
 /** What the bots call the games in TIME, and the zones. */
 const MODES = {
   Flowers: ['hunt'], Pigeons: ['shoot'], 'Keep-up': ['ball'], Herding: ['herd'], 'Bull chase': ['bull'], 'Driving cattle': ['drive'], Golf: ['golf'], Mushrooms: ['mushroom'],
-  Pickpocketing: ['steal', 'thief'], Telekleptomania: ['crown'], Trade: ['carry', 'cart'], 'Bone curse': ['bones'], 'Fighting wolves': ['wolves', 'wall'], 'Devil quests': ['devil'], 'Angel quests': ['angel'],
+  Pickpocketing: ['steal', 'thief'], 'Coin Magnet': ['crown'], Trade: ['carry', 'cart'], 'Bone curse': ['bones'], 'Fighting wolves': ['wolves', 'wall'], 'Devil quests': ['devil'], 'Angel quests': ['angel'],
   'Nobles and their hunters': ['survival', 'gang'], 'Guarding, defending a village': ['guard', 'defend'], 'Revenge, kill contracts': ['revenge', 'mark'], Duels: ['duel'], 'Robbing crates': ['bandit'], Law: ['law'],
 };
 const IDS = ['start', 'oasis', 'jungle', 'goldwood', 'average', 'ashlands', 'snowfields', 'frostcanyons', 'warzone'];
@@ -147,7 +147,7 @@ function compare(file) {
 
 /** For AIM of train-bots.mjs: per zone, per game that bots like more or less: what they call it, and its share. */
 const aims = () => Object.fromEntries(IDS.map((id, z) => [id, Object.fromEntries(
-  [['hunt', 'Flowers'], ['shoot', 'Pigeons'], ['ball', 'Keep-up'], ['golf', 'Golf'], ['crown', 'Telekleptomania'], ['devil', 'Devil quests'], ['angel', 'Angel quests'], ['survival', 'Nobles and their hunters'], ['law', 'Law'], ['thief', 'Pickpocketing']]
+  [['hunt', 'Flowers'], ['shoot', 'Pigeons'], ['ball', 'Keep-up'], ['golf', 'Golf'], ['crown', 'Coin Magnet'], ['devil', 'Devil quests'], ['angel', 'Angel quests'], ['survival', 'Nobles and their hunters'], ['law', 'Law'], ['thief', 'Pickpocketing']]
     .map(([like, name]) => [like, { modes: MODES[name], aim: TIME.find((t) => t[0] === name)[4][z] }]).filter(([, a]) => a.aim),
 )]));
 

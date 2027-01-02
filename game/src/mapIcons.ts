@@ -22,7 +22,7 @@ const n1 = (x: number) => Math.round(x * 10) / 10;
 
 /** The games, totems and other things to find. */
 export const ICONS = {
-  // Telekleptomania: a horseshoe magnet that pulls in a coin.
+  // Coin Magnet: a horseshoe magnet that pulls in a coin.
   magnet: [
     { d: 'M-4.6 -2.5V1.2A4.6 4.6 0 0 0 4.6 1.2V-2.5', line: 4 },
     { d: 'M-6.6 -6.2H-2.6V-2.8H-6.6ZM2.6 -6.2H6.6V-2.8H2.6Z', color: LIGHT },
@@ -115,11 +115,6 @@ export const ICONS = {
     { d: `M${Array.from({ length: 10 }, (_, i) => [i % 2 ? 3.1 : 7.4, (i * Math.PI) / 5 - Math.PI / 2]).map(([r, a]) => `${n1(r * Math.cos(a))} ${n1(r * Math.sin(a) + 0.5)}`).join('L')}Z` },
     { d: circle(0, 0.5, 1.5), color: LIGHT, inner: true },
   ],
-  // Challenging the gods: a fist raised at a thunderbolt.
-  challenge: [
-    { d: 'M2.6 -7.6L-5.4 1H-1L-2.8 7.6L5.4 -1.6H1Z' },
-    { d: 'M-7 -5.6V-1.6M-9 -3.6H-5M7 2V6M5 4H9', line: 1.5 },
-  ],
   judge: [
     { d: 'M-0.6 -0.4L6 6.2', line: 2.4 },
     { d: 'M-6.8 -1.8L-1.8 -6.8L2.6 -2.4L-2.4 2.6Z' },
@@ -144,7 +139,7 @@ export type IconId = keyof typeof ICONS;
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
   magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', cow: '#f2ece0', wolf: '#8f97a8', bull: '#8a4a34', meat: '#d9503f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
-  devil: '#ff3b30', angel: '#ffd54a', thief: '#2fd6a0', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff', challenge: '#c77dff',
+  devil: '#ff3b30', angel: '#ffd54a', thief: '#2fd6a0', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
 };
 /** One of these in a text. */
 export const iconTag = (id: IconId) => iconSvg(ICONS[id], ICON_COLORS[id]);
@@ -161,6 +156,8 @@ export const SIGNS = {
     { d: 'M-4.9 -5H-1.6L-0.9 -1V1H0.9V-1L1.6 -5H4.9L6.6 2.4V5.2H1V2.6H-1V5.2H-6.6V2.4Z' },
   ],
   ankh: [{ d: circle(0, -3, 2.6), line: 1.7 }, { d: 'M0 -0.4V6.2M-3.8 1.6H3.8', line: 1.7 }],
+  // Challenging the gods: a thunderbolt.
+  bolt: [{ d: 'M2.2 -6.2L-4.6 0.8H-0.8L-2.3 6.2L4.6 -1.3H0.9Z' }],
   hut: [{ d: 'M0 -5.8L6.6 0.4H4.6V5.6H1.4V1.6H-1.4V5.6H-4.6V0.4H-6.6Z' }],
   barn: [{ d: 'M0 -6.2L4.6 -4L6.2 0V6H2.6V0.8H-2.6V6H-6.2V0L-4.6 -4Z' }],
   signpost: [{ d: 'M0 -6V6.2', line: 1.6 }, { d: 'M-4 -5.2H3L5.4 -3.4L3 -1.6H-4Z' }],

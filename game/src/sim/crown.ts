@@ -1,7 +1,7 @@
 import { Vec2 } from './math';
 
 /**
- * Telekleptomania: a coin magnet (which the code still calls a crown) lies somewhere with plenty of bushes and trees. Whoever takes it vanishes for a moment, and then has
+ * Coin Magnet: a magnet (which the code still calls a crown) lies somewhere with plenty of bushes and trees. Whoever takes it vanishes for a moment, and then has
  * to stay unseen: coins fly to them out of the pockets of everyone close enough, faster the closer they are. It makes no new coins.
  * Every so often the crown glints, which shows everybody where it is; right after, its wearer vanishes again for a
  * moment, to dash somewhere new. Staying in one place takes nothing: it is about moving unseen. Whoever spots its wearer and gets to them takes

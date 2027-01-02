@@ -200,7 +200,7 @@ export function wagonPrompt(sim: Sim, me: Player, b: Bike): string {
 
 /** Around a coin magnet: for the thief who wears it, and for whoever is after them. */
 function crownLine(sim: Sim, me: Player, c: CrownSpot): StatusLine {
-  const say = (...parts: string[]) => line('sports', 'magnet', `<b class="crown">Telekleptomania</b>${c.until === null ? '' : ` ${until(sim, c.until)}`}`, ...parts);
+  const say = (...parts: string[]) => line('sports', 'magnet', `<b class="crown">Coin Magnet</b>${c.until === null ? '' : ` ${until(sim, c.until)}`}`, ...parts);
   const loot = `loot <b>◉ ${c.purse ?? 0}</b>`;
   if (me.crown) {
     if (sim.time < me.crown.glintUntil) return say(warn('everyone sees you! Get ready to dash'));
@@ -326,7 +326,7 @@ function flowerLine(sim: Sim, me: Player): StatusLine | null {
 function idleLine(sim: Sim, me: Player): StatusLine {
   const places: { name: string; at: Vec2 }[] = [];
   for (const r of sim.ranges) if (r.game && !r.game.leaving) places.push({ name: '<span class="shoot">pigeon shoot</span>', at: r.arena.center });
-  for (const c of sim.crowns) if (sim.hasCrown(c)) places.push({ name: '<span class="crown">telekleptomania</span>', at: c.known.pos });
+  for (const c of sim.crowns) if (sim.hasCrown(c)) places.push({ name: '<span class="crown">coin magnet</span>', at: c.known.pos });
   for (const c of sim.golfCourses) if (c.endsAt === null) places.push({ name: '<span class="golf">golf</span>', at: c.tee });
   for (const f of sim.fields) places.push({ name: '<span class="keepup">keep-up</span>', at: f.arena.center });
   for (const c of sim.crates) if (c.slot !== null && sim.crateBuyers(c).length) places.push({ name: '<span class="crate">crates to trade</span>', at: c.pos });

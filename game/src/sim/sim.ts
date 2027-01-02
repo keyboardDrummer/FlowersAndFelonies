@@ -172,7 +172,6 @@ export class Sim {
     this.setUpUpkeep(seed);
     this.setUpCurses(seed, opts);
     this.setUpGolf(seed, opts);
-    this.setUpChallenges(seed, opts);
     settle(this);
     for (const k of Object.keys(LISTS) as ListName[]) for (const x of this[k] as unknown[]) if (typeof x === 'object' && x) settle(x);
   }

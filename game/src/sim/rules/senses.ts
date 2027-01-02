@@ -42,7 +42,7 @@ export class SenseRules extends OnSim {
   /** Which totems a finding spell for this kind leads to. */
   seekMatches(this: Sim, p: Player, kind: SeekKind, t: Totem) {
     if (t.kind === 'law' && kind === 'any' && !this.canEnforce(p)) return false;
-    return kind === 'any' ? t.kind !== 'revive' && t.kind !== 'judge' && t.kind !== 'challenge' : t.kind === kind;
+    return kind === 'any' ? t.kind !== 'revive' && t.kind !== 'judge' : t.kind === kind;
   }
 
   /** The totem finding spell: costs Sixth sense, then a compass points to the nearest totem of that kind for a while. */

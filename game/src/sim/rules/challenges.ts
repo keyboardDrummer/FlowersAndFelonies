@@ -1,39 +1,16 @@
-/** Challenge totems: cooperative games around them are harder for a while, and pay more (see ../challenge.ts). */
+/** Challenge totems, which players build: cooperative games around them are harder for a while, and pay more (see ../challenge.ts). */
 import { CHALLENGE_PAY, CHALLENGE_RANGE, CHALLENGE_SECONDS } from '../challenge';
-import {
-  dist,
-  Rng,
-  Vec2,
-  within,
-} from '../math';
-import type { Sim, SimOptions } from '../sim';
+import { dist, Vec2, within } from '../math';
+import { CHALLENGE_TOTEM_REACH, Shack } from '../shacks';
+import type { Sim } from '../sim';
 import { OnSim } from './onSim';
 import type { BallField } from './keepUp';
-import { QUEST_TOTEM_RESPAWN, Totem } from './totems';
 import type { Player } from './types';
 
 export class ChallengeRules extends OnSim {
-  /** The challenge totems, as the game starts: each close to a keep-up post of its own, as far as there are enough. */
-  setUpChallenges(this: Sim, seed: number, opts: SimOptions) {
-    // Their own random numbers, so everything else comes out as without them.
-    const rng = new Rng(seed * 32452843 + 83);
-    for (const { zone, region } of this.world.regions) {
-      const posts = this.postsIn(region);
-      for (let i = 0; i < (opts.totems?.challenge ?? zone.totems.challenge ?? 0); i++) {
-        const near = posts.length ? posts[i % posts.length].arena.center : undefined;
-        this.totems.push({ id: this.nextTotemId++, kind: 'challenge', pos: this.findTotemSpot(near, rng, region), readyAt: 0, charges: 1 });
-      }
-    }
-  }
-
-  /** The keep-up fields of a zone (in a world of one zone: all). */
-  private postsIn(this: Sim, region: number | undefined): BallField[] {
-    return this.fields.filter((f) => this.world.regionOf(f.arena.center) === region);
-  }
-
-  /** The challenge that goes on at this spot, if any. */
-  challengeAt(this: Sim, at: Vec2): Totem | undefined {
-    return this.totems.find((t) => t.challengeUntil !== undefined && t.challengeUntil > this.time && within(t.pos, at, CHALLENGE_RANGE));
+  /** The challenge that goes on at this spot, if any: the totem it was made at. */
+  challengeAt(this: Sim, at: Vec2): Shack | undefined {
+    return this.shacks.find((s) => s.challengeUntil !== undefined && s.challengeUntil > this.time && within(s.pos, at, CHALLENGE_RANGE));
   }
 
   /** Whether cooperative games are harder at this spot now. */
@@ -46,37 +23,43 @@ export class ChallengeRules extends OnSim {
     return this.payAt(at)[what] * (hard ? CHALLENGE_PAY : 1);
   }
 
+  /** The totem where a player can challenge the gods now, if any: the building they are closest to, and no challenge goes on there. */
+  challengeTotemFor(this: Sim, p: Player): Shack | undefined {
+    if (p.ghost || p.ride || p.bones) return undefined;
+    let best: Shack | undefined;
+    for (const s of this.shacks) if (within(s.pos, p.pos, CHALLENGE_TOTEM_REACH) && (!best || dist(s.pos, p.pos) < dist(best.pos, p.pos))) best = s;
+    return best?.kind === 'challenge' && best.challengeUntil === undefined ? best : undefined;
+  }
+
   /** Someone challenges the gods. */
-  startChallenge(this: Sim, p: Player, t: Totem) {
-    t.challengeUntil = this.time + CHALLENGE_SECONDS;
+  startChallenge(this: Sim, p: Player, s: Shack) {
+    s.challengeUntil = this.time + CHALLENGE_SECONDS;
     p.pickTarget = null;
     p.pickProgress = 0;
-    const others = this.players.filter((q) => q !== p && within(q.pos, t.pos, CHALLENGE_RANGE)).map((q) => q.id);
-    this.log('challenge', `${p.name} challenged the gods: games played together are harder around here, and pay ×${CHALLENGE_PAY}`, 'good', [p.id, ...others], t.pos);
+    const others = this.challengedBy(s).filter((id) => id !== p.id);
+    this.log('challenge', `${p.name} challenged the gods: games played together are harder around here, and pay ×${CHALLENGE_PAY}`, 'good', [p.id, ...others], s.pos);
+  }
+
+  /** It is over: time is up, or the totem came down. */
+  endChallenge(this: Sim, s: Shack) {
+    if (s.challengeUntil === undefined) return;
+    delete s.challengeUntil;
+    this.log('challengeEnd', 'The challenge of the gods is over', 'info', this.challengedBy(s), s.pos);
+  }
+
+  /** Who are within reach of a totem (player ids). */
+  private challengedBy(this: Sim, s: Shack): number[] {
+    return this.players.filter((q) => within(q.pos, s.pos, CHALLENGE_RANGE)).map((q) => q.id);
   }
 
   stepChallenges(this: Sim) {
-    for (const t of this.totems) {
-      if (t.kind !== 'challenge') continue;
-      if (t.challengeUntil !== undefined) {
-        if (this.time < t.challengeUntil) continue;
-        t.challengeUntil = undefined;
-        const near = this.players.filter((q) => within(q.pos, t.pos, CHALLENGE_RANGE)).map((q) => q.id);
-        this.log('challengeEnd', 'The challenge of the gods is over', 'info', near, t.pos);
-      }
-      // Without a post around it, it goes to where there is one.
-      const region = this.world.regionOf(t.pos);
-      const posts = this.postsIn(region);
-      if (!posts.length || posts.some((f) => within(f.arena.center, t.pos, CHALLENGE_RANGE))) continue;
-      t.pos = this.findTotemSpot(posts[this.rng.int(0, posts.length)].arena.center, this.rng, region);
-      t.readyAt = this.time + QUEST_TOTEM_RESPAWN;
-    }
+    for (const s of this.shacks) if (s.challengeUntil !== undefined && this.time >= s.challengeUntil) this.endChallenge(s);
   }
 
   /** The challenge totem that a keep-up post stays close to when it moves: one that has no other post around it. */
-  challengeHome(this: Sim, f: BallField): Totem | undefined {
-    return this.totems.find(
-      (t) => t.kind === 'challenge' && within(t.pos, f.arena.center, CHALLENGE_RANGE) && !this.fields.some((o) => o !== f && dist(o.arena.center, t.pos) <= CHALLENGE_RANGE),
+  challengeHome(this: Sim, f: BallField): Shack | undefined {
+    return this.shacks.find(
+      (s) => s.kind === 'challenge' && within(s.pos, f.arena.center, CHALLENGE_RANGE) && !this.fields.some((o) => o !== f && dist(o.arena.center, s.pos) <= CHALLENGE_RANGE),
     );
   }
 }

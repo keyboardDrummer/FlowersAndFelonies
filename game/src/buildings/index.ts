@@ -1,4 +1,5 @@
 /** All the buildings there are. A new one is added here in three places, and in models.ts; see building.ts. */
+import { challengeTotem } from './challengeTotem';
 import { cobbler } from './cobbler';
 import { bowyer } from './bowyer';
 import { mapTable } from './mapTable';
@@ -17,6 +18,7 @@ import type { Building } from './building';
 
 export type ShackKind =
   | 'boots'
+  | 'challenge'
   | 'crystal'
   | 'fun'
   | 'hovel'
@@ -46,6 +48,7 @@ const ALL: AnyBuilding[] = [
   mapTable,
   watchtower,
   revivalTotem,
+  challengeTotem,
   hovel,
   stable,
 ];

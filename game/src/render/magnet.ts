@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** The coin magnet of telekleptomania: a big red horseshoe magnet, standing on its bend with both poles up; it fits on a player's head. */
+/** The coin magnet: a big red horseshoe magnet, standing on its bend with both poles up; it fits on a player's head. */
 const red = new THREE.MeshLambertMaterial({ color: 0xe0282e, emissive: 0x7a0c10, emissiveIntensity: 0.5 });
 const steel = new THREE.MeshLambertMaterial({ color: 0xe4eaf0, emissive: 0x7d8790, emissiveIntensity: 0.4 });
 const gold = new THREE.MeshLambertMaterial({ color: 0xffc933, emissive: 0xa86a00, emissiveIntensity: 0.6 });

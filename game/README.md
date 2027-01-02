@@ -133,7 +133,7 @@ Each is a game of its own, and the full world (`mixed`) has all nine in three ro
 | Fire Jungle | 3 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 3 big | 0 | no |
 | Ashlands | 2 / 2 / 3 / 2 | 1 / 5 / 4 | 3 / 3 / 1 | 1 light, 1 big | 0.5 | yes |
 
-Cattle drives and bull chases are only in the Meadows. Every cooperative and mixed zone has two challenge totems (see Challenging the gods); the competitive ones have no games for them.
+Cattle drives and bull chases are only in the Meadows.
 
 What goes by danger alone:
 
@@ -172,7 +172,7 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a 
 | Enter | Talk to everyone in your guild |
 | U | Your guild: who is in it, join one that is around, found one, or leave |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a map table; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a map table; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable; C: a challenge totem): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -197,7 +197,7 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a 
 | Coins visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
 
-## Telekleptomania
+## Coin Magnet
 
 | Topic | What it does |
 | --- | --- |
@@ -211,7 +211,7 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a 
 | Finding | The usual sneaking rules, but quicker: keep looking right at where they are for 1.5 s |
 | Losing it | Getting on a bike or dying drops it. From when it is first taken it lasts 5 minutes, however often it is stolen. Then it disappears, and 8 s later a new one comes up elsewhere, at least 50 m from every living player if there is room |
 | Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the magnet they dash far away while unseen, run from whoever sees them, and otherwise slip from bush to bush, to about 6 m from someone with coins |
-| Playtest | `Telekleptomania` in the Playtests menu starts you about 30 m from a coin magnet, with seven bots with 500 coins each further off on all sides |
+| Playtest | `Coin Magnet` in the Playtests menu starts you about 30 m from a coin magnet, with seven bots with 500 coins each further off on all sides |
 
 ## Golf
 
@@ -235,7 +235,7 @@ are in `src/sim/rules/golf.ts`, the bots in `src/sim/golfer.ts`, the keys and te
 
 | Rule | In the prototype |
 | --- | --- |
-| Flocks | Three flocks of pigeons at a time on the usual map (zones set their own number), each in a large wooded area: a radius of 34 to 42 m, against 20 for a bloom, because you shoot from a distance. No totem and no start: a flock lands by itself, and the area shows as a faint orange ring and on the map only while a flock is there |
+| Flocks | Three flocks of pigeons at a time on the usual map (zones set their own number), each in a large wooded area: a radius of 34 to 42 m, against 20 for a bloom, because you shoot from a distance. No totem and no start: a flock lands by itself, and the area shows on the map only while a flock is there, and nothing on the ground marks it |
 | Coming and going | A flock stays about 3 minutes (`FLOCK_STAY`, give or take a quarter), then flies off. Once it is gone, or wiped out, the next one lands 20 s later (`FLOCK_GAP`) in trees at least 120 m away (`FLOCK_MOVE_MIN`), 30 m clear of the blooms if it can (`FLOCK_BLOOM_ROOM`; no further, since the furthest place is nearly always on the shore), with its whole area on land |
 | Pigeons | 48 pigeons (`PIGEONS_PER_SHOOT`) sit on top of the tree crowns, spread over the trees within 16 m (`FLOCK_SPREAD`) of a middle one, at most two per tree (`PIGEONS_PER_TREE`; three where a spot has too few trees). Next to the 6 m spook range that leaves room for at least three spooks that don't overlap: while the pigeons around one shot are up, players shoot at others. Three good shooters who shoot together need about a minute to clear a flock |
 | Scatter | A stone or arrow that hits a pigeon, or passes within 1.8 m of one (`NEAR_MISS`), scatters the pigeons within 6 m of it (`SPOOK_RADIUS`; not the whole flock) into the sky for 4 s (`SKY_SECONDS`), where nothing can hit them; one that goes wider leaves them be. Then each lands in a tree with room within 10 m of where it sat (`LAND_NEAR`), so the flock stays spread out. Sprinting within 10 m or walking within 3.5 m of a pigeon scatters it and those within 6 m of it too |
@@ -304,7 +304,7 @@ Every few minutes a bull stampedes across the Meadows, and pairs on bikes hunt i
 | | |
 | --- | --- |
 | Coming and going | The first 150 s after the start, the next 240 s after the last was dead or gone. It winds its way from shore to shore (1200 to 1550 m) at 8.6 m/s, past the towns, over the bridges and through fences: 140 to 180 s. Nothing announces it |
-| Speed | Faster than anyone on foot (sprinting 7.8 m/s, skates 8.4), slower than a bike (10) |
+| Speed | Faster than anyone on foot (sprinting 7.8 m/s, seven-league boots 8.4), except on skates on a road (11.6), slower than a bike (10) |
 | Seeing it | Like cattle: from 45 m on the ground, from 130 m on a watchtower or a zeppelin. The horn of a watchtower blown at it says in the guild chat which bull it is, and where |
 | Sizes | Small, big and giant, as 4 : 3 : 2. Meant for 1, 2 and 5 pairs |
 | Bringing it down | 8, 20 or 60 arrows in it at the same time. Each falls out after as long as its weapon needs for 17 shots (31 s for a bow), so one archer never has more than 17 in it. Stones and blades do nothing |
@@ -356,12 +356,12 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 | Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
 | Law (blue, a constable's helmet) | Stands for 3 minutes where someone came back who could have taken revenge. The first other player to press E gets that revenge quest (see Revenge) |
-| Challenge (a white temple with a thunderbolt) | Press E to make the cooperative games around it harder for 5 minutes, and pay double (see Challenging the gods) |
 
 ### Challenging the gods
 
 There are two difficulties for cooperative games: the usual one, and the one within 80 m of a challenge totem for 5 minutes after someone pressed E there.
-Harder means that it takes more players who work together. The numbers live in `src/sim/challenge.ts`, `herding.ts` and `cattle.ts`, the rules in `src/sim/rules/challenges.ts`.
+A challenge totem (a white temple with a thunderbolt) is a building: it stands nowhere until a player builds one, with Z, then C.
+Harder means that it takes more players who work together. The numbers live in `src/sim/challenge.ts`, `herding.ts` and `cattle.ts`, the rules in `src/sim/rules/challenges.ts`, and the building in `src/buildings/challengeTotem.ts`.
 
 | Game | Usual | In a challenge | Counts where |
 | --- | --- | --- | --- |
@@ -370,9 +370,10 @@ Harder means that it takes more players who work together. The numbers live in `
 | Cattle | Cows mind a walker from 7 m; 30 to 80% are nervous | From 6 m, and 30% of the steady ones are nervous too | people took the herd on (nobody drove it for 60 s before) |
 | Pay | ×1 | ×2, on top of the zone's | |
 
-It is no quest, and free: the difficulty is the price. Anyone alive can do it, and nobody can call it off. It does not last longer by pressing again. Bots leave it to people, but play along:
+The totem costs 300 coins, has no upkeep, takes 3 hits (100 to a devil; the challenge ends when it comes down), and lightning does it no harm.
+Challenging is no quest, and free, whoever built the totem: the difficulty is the price. Anyone alive can do it, and nobody can call it off. It does not last longer by pressing again. Bots do not build one, and leave challenging to people, but play along:
 they wait for a third at a keep-up post, and a herding team of three leaves those deer alone. A keep-up post that is the only one around a
-challenge totem stays within its reach when it moves, and a totem that lost its post goes to another. T, then 6, senses the way to one.
+challenge totem stays within its reach when it moves, or gets its new balls where it is when there is no other good spot near.
 
 ### Revenge
 
@@ -499,7 +500,7 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes, wagons and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, hovels, stables and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, challenge totems, hovels, stables and monuments it does no harm |
 | Hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; a shop in a town takes 8 (`TOWN_SHOP_HITS`), but lightning still burns it with one bolt. It looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the big map (on a map table) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
@@ -667,7 +668,7 @@ Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`
 | --- | --- | --- |
 | Runner boots | free, the default | Sprint as usual, but stamina comes back only while standing still (1 s of sprint per second) |
 | Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
-| Skates | 125 | For roads. No sprinting: on a road they get up to twice walking speed in 1.5 s, on top of the 25% a road gives, and bends cost nothing. Off the road 75% of walking speed. Fast skaters trample flowers and scare pigeons like sprinters |
+| Skates | 125 | For roads. No sprinting: on a road they get up to 2.2 times walking speed in 1.5 s, on top of the 25% a road gives, and bends cost nothing. Off the road 75% of walking speed. Fast skaters trample flowers and scare pigeons like sprinters |
 | Seven-league boots | 125 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Going fast tramples flowers and scares pigeons, as on skates |
 | Quiet boots | 40 | Sneaking goes at full walking speed, for 0.5 s of stamina per second. Stamina comes back at 0.3 s per second, moving or not, but never while sneaking |
 
@@ -783,7 +784,7 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
   when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
   invitation a minute at most, whichever game it is for.
 - 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
-  at a pigeon shoot, six at keep-up, eight at telekleptomania. They start after 2 s and repeat it every 8 s. The emoji says
+  at a pigeon shoot, six at keep-up, eight at Coin Magnet. They start after 2 s and repeat it every 8 s. The emoji says
   "Too crowded here!", and a red line on the human's screen tells which full place it is about (`Player.unwelcome`), also when they look the other way.
 - Lone wolves give the same warning first. If the human is still there 3 s after it, they shoot a stone, together one every 6 s at most; one that carries a blade or a
   bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and
