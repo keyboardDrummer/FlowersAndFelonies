@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 680" role="img" font-family="Helvetica,Arial,sans-serif" font-size="14">
+<title>Every game, and where every zone should be, by competition (across) and danger (up), 0 to 10</title>
+<rect width="1000" height="680" fill="#fff"/>
+<rect x="139.6" y="577.0" width="75.6" height="22.0" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<rect x="139.6" y="342.7" width="75.6" height="52.2" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<rect x="139.6" y="274.8" width="75.6" height="52.2" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<rect x="404.2" y="577.0" width="75.6" height="22.0" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<rect x="404.2" y="342.7" width="75.6" height="52.2" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<rect x="404.2" y="274.8" width="75.6" height="52.2" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<rect x="593.2" y="577.0" width="75.6" height="22.0" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<rect x="593.2" y="342.7" width="75.6" height="52.2" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<rect x="593.2" y="274.8" width="75.6" height="52.2" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<circle cx="56" cy="14" r="7" fill="#b8125a"/>
+<text x="70.0" y="19.0" text-anchor="start" fill="#1b2a14" font-weight="600">Game</text>
+<rect x="130.0" y="5.0" width="24.0" height="18.0" rx="6" fill="#1f5fa8" fill-opacity=".16" stroke="#1f5fa8" stroke-width="2"/>
+<text x="162.0" y="19.0" text-anchor="start" fill="#1b2a14" font-weight="600">Where a zone should be</text>
+<path d="M64.0 56V618M48 588.0H828.0" stroke="#dde5d6" fill="none"/>
+<text x="64.0" y="636.0" text-anchor="middle" fill="#5a6a50" font-weight="400">0</text>
+<text x="40.0" y="593.0" text-anchor="end" fill="#5a6a50" font-weight="400">0</text>
+<path d="M215.2 56V618M48 483.6H828.0" stroke="#dde5d6" fill="none"/>
+<text x="215.2" y="636.0" text-anchor="middle" fill="#5a6a50" font-weight="400">2</text>
+<text x="40.0" y="488.6" text-anchor="end" fill="#5a6a50" font-weight="400">2</text>
+<path d="M366.4 56V618M48 379.2H828.0" stroke="#dde5d6" fill="none"/>
+<text x="366.4" y="636.0" text-anchor="middle" fill="#5a6a50" font-weight="400">4</text>
+<text x="40.0" y="384.2" text-anchor="end" fill="#5a6a50" font-weight="400">4</text>
+<path d="M517.6 56V618M48 274.8H828.0" stroke="#dde5d6" fill="none"/>
+<text x="517.6" y="636.0" text-anchor="middle" fill="#5a6a50" font-weight="400">6</text>
+<text x="40.0" y="279.8" text-anchor="end" fill="#5a6a50" font-weight="400">6</text>
+<path d="M668.8 56V618M48 170.4H828.0" stroke="#dde5d6" fill="none"/>
+<text x="668.8" y="636.0" text-anchor="middle" fill="#5a6a50" font-weight="400">8</text>
+<text x="40.0" y="175.4" text-anchor="end" fill="#5a6a50" font-weight="400">8</text>
+<path d="M820.0 56V618M48 66.0H828.0" stroke="#dde5d6" fill="none"/>
+<text x="820.0" y="636.0" text-anchor="middle" fill="#5a6a50" font-weight="400">10</text>
+<text x="40.0" y="71.0" text-anchor="end" fill="#5a6a50" font-weight="400">10</text>
+<text x="48.0" y="46.0" text-anchor="start" fill="#1b2a14" font-weight="600">Danger: 10 is losing your life, 0 is losing nothing</text>
+<text x="48.0" y="668.0" text-anchor="start" fill="#1b2a14" font-weight="600">Everyone gains together</text>
+<text x="442.0" y="668.0" text-anchor="middle" fill="#1b2a14" font-weight="600">Competition</text>
+<text x="828.0" y="668.0" text-anchor="end" fill="#1b2a14" font-weight="600">Your win is their loss</text>
+<circle cx="64.0" cy="170.4" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="77.0" y="175.4" text-anchor="start" fill="#1b2a14" font-weight="600">Fighting wolves</text>
+<circle cx="139.6" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<path d="M139.6 579.0v-28" stroke="#b8125a"/>
+<text x="132.6" y="546.0" text-anchor="start" fill="#1b2a14" font-weight="600">Keep-up, herding, bulls, cattle</text>
+<circle cx="215.2" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="215.2" y="569.0" text-anchor="middle" fill="#1b2a14" font-weight="600">Flowers</text>
+<circle cx="290.8" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="303.8" y="593.0" text-anchor="start" fill="#1b2a14" font-weight="600">Pigeons</text>
+<circle cx="668.8" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="668.8" y="569.0" text-anchor="middle" fill="#1b2a14" font-weight="600">Golf</text>
+<circle cx="744.4" cy="588.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="757.4" y="593.0" text-anchor="start" fill="#1b2a14" font-weight="600">Mushrooms</text>
+<circle cx="517.6" cy="379.2" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="530.6" y="384.2" text-anchor="start" fill="#1b2a14" font-weight="600">Trade</text>
+<circle cx="668.8" cy="379.2" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="681.8" y="384.2" text-anchor="start" fill="#1b2a14" font-weight="600">Bone curse</text>
+<circle cx="820.0" cy="379.2" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="833.0" y="384.2" text-anchor="start" fill="#1b2a14" font-weight="600">Pickpocketing</text>
+<circle cx="820.0" cy="327.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="833.0" y="332.0" text-anchor="start" fill="#1b2a14" font-weight="600">Coin Magnet</text>
+<circle cx="517.6" cy="170.4" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="504.6" y="175.4" text-anchor="end" fill="#1b2a14" font-weight="600">Guarding, defending a village</text>
+<circle cx="744.4" cy="170.4" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="757.4" y="175.4" text-anchor="start" fill="#1b2a14" font-weight="600">Robbing crates</text>
+<circle cx="517.6" cy="118.2" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="504.6" y="123.2" text-anchor="end" fill="#1b2a14" font-weight="600">Angel quest</text>
+<circle cx="668.8" cy="118.2" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="668.8" y="104.2" text-anchor="middle" fill="#1b2a14" font-weight="600">Nobles, their hunters, law</text>
+<circle cx="744.4" cy="118.2" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="757.4" y="123.2" text-anchor="start" fill="#1b2a14" font-weight="600">Revenge, kill contracts</text>
+<circle cx="744.4" cy="66.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="731.4" y="71.0" text-anchor="end" fill="#1b2a14" font-weight="600">Devil quest</text>
+<circle cx="820.0" cy="66.0" r="7" fill="#b8125a" stroke="#fff" stroke-width="2"/>
+<text x="833.0" y="71.0" text-anchor="start" fill="#1b2a14" font-weight="600">Duel</text>
+<text x="177.4" y="616.0" text-anchor="middle" fill="#1f5fa8" font-weight="600">Meadows</text>
+<text x="177.4" y="411.9" text-anchor="middle" fill="#1f5fa8" font-weight="600">Blooming Desert</text>
+<text x="177.4" y="266.8" text-anchor="middle" fill="#1f5fa8" font-weight="600">Fire Jungle</text>
+<text x="442.0" y="616.0" text-anchor="middle" fill="#1f5fa8" font-weight="600">Goldwood</text>
+<text x="442.0" y="411.9" text-anchor="middle" fill="#1f5fa8" font-weight="600">Midland</text>
+<text x="442.0" y="266.8" text-anchor="middle" fill="#1f5fa8" font-weight="600">Ashlands</text>
+<text x="631.0" y="616.0" text-anchor="middle" fill="#1f5fa8" font-weight="600">Snowfields</text>
+<text x="631.0" y="411.9" text-anchor="middle" fill="#1f5fa8" font-weight="600">Frost Canyons</text>
+<text x="631.0" y="266.8" text-anchor="middle" fill="#1f5fa8" font-weight="600">Frozen Hell</text>
+</svg>

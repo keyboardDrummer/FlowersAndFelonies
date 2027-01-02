@@ -78,13 +78,13 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
-| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds (2026-12-31, 500 m with 60 players, 8 games of 10 min a zone): 20 : 22 : 58 in Midland and 52 : 17 : 31 in Frozen Hell. Before that: Holds in the warzone since the bone curse is rare (2026-12-30, 8 games of 10 min): 50 : 20 : 30, it was 59 : 16 : 25 on the same seeds. Before that: Unchanged by hovels (2026-12-30, 8 games of 10 min a zone, without and with): 56 : 17 : 27 and 55 : 17 : 28 in the warzone, 22 : 22 : 56 and 20 : 24 : 56 in the average zone; 0 : 14 : 86 and 0 : 13 : 87 at the start (with the five far hovels of before). Before that: Roughly holds, a little too dangerous in the warzone (2026-12-29, with the bots that favor each zone, 12 games of 10 min, 24 in the warzone): 0 : 13 : 87 at the start, 20 : 23 : 57 in the average zone, 56 : 17 : 28 in Frozen Hell. See *Favorite zones*. Before that: dangerous is short in the average zone (2026-12-28, with the coin magnet and nobility, 12 games of 10 min): 0 : 12 : 88 at the start (with one coin magnet; two gave 18% risky), 18 : 24 : 58 in the average zone, 45 : 18 : 36 in Frozen Hell. Before those (2026-12-28, 12 games of 10 min, without the bone curse): 0 : 7 : 93 at the start, 18 : 24 : 58 in the average zone, 49 : 17 : 35 in Frozen Hell. The pay did not cause it: 18 : 23 : 59 before it changed. Before that: Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min); with the bone curse 58 : 15 : 27, somewhat too dangerous, without it 49 : 18 : 33 (2026-12-27, 8 games of 10 min each). See *The mix of activities* |
+| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 0 : 100 in the Meadows, 40 : 20 : 40 in Midland (25 : 25 : 50 until 2027-01-01) and 50 : 25 : 25 in Frozen Hell; the other zones follow from those | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | **Risky is short** with bots trained on coins (2027-01-01, 8 games of 8 min a zone): 0 : 12 : 88 at the start, 21 : 14 : 65 in Midland, 50 : 13 : 38 in Frozen Hell. They leave Coin Magnet alone, see *Trained bots*. Before that: Holds (2026-12-31, 500 m with 60 players, 8 games of 10 min a zone): 20 : 22 : 58 in Midland and 52 : 17 : 31 in Frozen Hell. Before that: Holds in the warzone since the bone curse is rare (2026-12-30, 8 games of 10 min): 50 : 20 : 30, it was 59 : 16 : 25 on the same seeds. Before that: Unchanged by hovels (2026-12-30, 8 games of 10 min a zone, without and with): 56 : 17 : 27 and 55 : 17 : 28 in the warzone, 22 : 22 : 56 and 20 : 24 : 56 in the average zone; 0 : 14 : 86 and 0 : 13 : 87 at the start (with the five far hovels of before). Before that: Roughly holds, a little too dangerous in the warzone (2026-12-29, with the bots that favor each zone, 12 games of 10 min, 24 in the warzone): 0 : 13 : 87 at the start, 20 : 23 : 57 in the average zone, 56 : 17 : 28 in Frozen Hell. See *Favorite zones*. Before that: dangerous is short in the average zone (2026-12-28, with Coin Magnet and nobility, 12 games of 10 min): 0 : 12 : 88 at the start (with one coin magnet; two gave 18% risky), 18 : 24 : 58 in the average zone, 45 : 18 : 36 in Frozen Hell. Before those (2026-12-28, 12 games of 10 min, without the bone curse): 0 : 7 : 93 at the start, 18 : 24 : 58 in the average zone, 49 : 17 : 35 in Frozen Hell. The pay did not cause it: 18 : 23 : 59 before it changed. Before that: Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min); with the bone curse 58 : 15 : 27, somewhat too dangerous, without it 49 : 18 : 33 (2026-12-27, 8 games of 10 min each). See *The mix of activities* |
 | G8 | Competitive elements are zero sum, so that there is no foul play: beating another player makes no new coins, and friends gain nothing by losing to each other on purpose | decided | `zeroSum.test.ts` | Holds (2026-12-28) for everything, in the sense of *Beating another player makes no coins* in `designerGuide.md`: kills, disarming, duels, Coin Magnet and nobility (`crown.test.ts` and `survival.test.ts` for the last two). It did not for hide and seek and survivals, which those two replaced. Golf and wrecking buildings pass, see *Pay by danger*. Before, kills in the warzone made about 2400 new coins a minute |
 | G9 | In the bone curse, those caught early profit and those caught late lose, and most of those caught lose | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` | Holds, less strongly (2026-12-30, bots, 32 short outbreaks): caught 1st to 3rd +54 coins on average, 4th to 7th −5, 8th to 12th −54, later −68. 23% profit, 24% break even, 54% lose. With the long outbreaks of before: +186, +77, +49 and −56. See *The bone curse* |
 | G10 | The bone curse takes at most 1% of the time players spend in the warzone | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` (its last line, at the average `BONE_GAP`) | Holds (2026-12-30, bots, 32 outbreaks): 0.7%, counting time as a skeleton and time fighting one or running from it. In whole games (8 of 10 min, `activity-share.mjs warzone`) 0.7% as a skeleton; it was 14.0%. See *The bone curse* |
 | G11 | A cattle drive is hard and takes a crowd: three bots bring few cows home, ten sometimes half and sometimes far fewer, and never the whole herd | decided | `cattle.test.ts` | Holds since cows can break out (2026-12-31, bots): in 14 full games with 60 bots, one herd each, 18 of 60 on average (8 to 28); in 80 drives by ten bots with the stable 85 m away 33 (10 to 53), and by three next to none. Before that (2026-12-30, 85 m to the town): 3 bring next to none of the 60, 6 most, 10 nearly all. In 8 full games of 30 minutes with 40 bots about 55 of 60 a herd (14 herds, the worst 38), 18 to 108 coins a bot-minute of driving. The first stable stood after 5 to 15 minutes |
-| G12 | Flower hunts are not crowded: at most 10% of the time that players pick is in a bloom with more than four of them | proposed | `node scripts/density.mjs start` | Holds (2026-12-31, 16 games of 10 min): 7% (3 to 11% per game); 9% before bots liked pigeon shoots more. It was 17% on the first island, and 4% before that. In Midland 8% (16% before the same changes) and in Frozen Hell 3% (12 games of 10 min each) |
-| G13 | Few games stand unplayed in the Meadows: a bloom at most 25% of the time, golf 35%, and a pigeon shoot or keep-up field 50% | proposed | `node scripts/density.mjs start` | **Not for keep-up** (2026-12-31, 16 games of 10 min): 19% for blooms, 27% golf, 38% pigeon shoots (53% on the same seeds while flocks settled on the shore), 54% keep-up (47%). Herds of deer 69%. See *Player density* |
+| G12 | Flower hunts are not crowded: at most 10% of the time that players pick is in a bloom with more than four of them | proposed | `node scripts/density.mjs start` | **No longer** with bots trained on coins, who like flowers more (2027-01-01, 8 games of 8 min): 21% (11 to 39% per game), 8% on the same seeds before. Before that: Holds (2026-12-31, 16 games of 10 min): 7% (3 to 11% per game); 9% before bots liked pigeon shoots more. It was 17% on the first island, and 4% before that. In Midland 8% (16% before the same changes) and in Frozen Hell 3% (12 games of 10 min each) |
+| G13 | Few games stand unplayed in the Meadows: a bloom at most 25% of the time, golf 35%, and a pigeon shoot or keep-up field 50% | proposed | `node scripts/density.mjs start` | **Not for three of the four** with bots trained on coins (2027-01-01, 8 games of 8 min): 13% for blooms, 43% golf, 63% pigeon shoots and 57% keep-up; 17, 31, 35 and 47% on the same seeds before. See *Trained bots*. Before that: **Not for keep-up** (2026-12-31, 16 games of 10 min): 19% for blooms, 27% golf, 38% pigeon shoots (53% on the same seeds while flocks settled on the shore), 54% keep-up (47%). Herds of deer 69%. See *Player density* |
 | G14 | While the gods are challenged, a cooperative game takes more players or brings in less, and still pays those who play it well more than the usual difficulty | decided; the numbers proposed | `challenge.test.ts` | Holds (2027-01-01, bots): see the table about challenges further down |
 | G15 | Wolves take a group: one armed player alone loses the stable, three save it about half of the time, and eight nearly always. Without weapons it costs many lives | proposed | `wolves.test.ts` (fewer games) | Holds for a pack of 10 (2027-01-01, bots, 8 games each): alone 0 of 8 stables stand, three 5, five 8, eight 8. Five without weapons lose all 8 stables and die 7 times. With 14 wolves five armed bots keep 7 of 8 |
 | G16 | A closed wall around a town stops wolves altogether, and a wall with a gap does not | decided; that open gates stop them too is proposed | `wolves.test.ts` | Holds (2027-01-01) |
@@ -250,7 +250,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Golf | 200, 120, 80, then 40 for each next one in the hole before time is up. A hole takes about 1.5 minutes with bots (countdown 15 s, first ball in after 50 s, last call 30 s), so 6 players share up to 520 a hole: about 55 a minute each. In a full game a bot earns about 70 a minute of golf at the start and in the average zone, the walk to the tee included | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
-| Revenge kill, or for a law totem | from the killer: 150 | competitive dangerous |
+| Revenge kill, or for the law | from the killer: 300 in any zone, or 2 × what the crates or coins were worth that they took | competitive dangerous |
 | Nobility | from everyone within 70 m of a noble, every 5 s for 300 s: up to 10 each, shared equally by the nobles. Whoever kills a noble takes twice what the taxes brought that noble, or all they have | competitive dangerous |
 | Duel | from the loser: 150 | competitive dangerous |
 | Lightning glass | 30 a piece, where a bolt struck | competitive safe |
@@ -305,7 +305,7 @@ The aim is dangerous : risky : safe = 2 : 1 : 1, in the time players spend (ghos
 | With a short and rare bone curse (2026-12-30) | 8 | 50% | 20% | 30% |
 | Before that lower pay, also without the herd | 8 | 56% | 24% | 20% |
 
-Bots choose by distance, not by pay, so the pay does not move these shares. It would move people. What an activity leaves a player a
+Bots chose by distance, not by pay, so the pay did not move these shares (it does now, after training: see *Trained bots*). What an activity leaves a player a
 minute, after what others take: dangerous 99, risky 334, safe 150 (it was 111, none and 310). So:
 
 - **Safe games** went from ×4 and ×3.5 to ×3 and ×2.5. Flowers now leave 224 a minute, against 215 in the average zone. At ×2.5 it was 172: too little for the danger.
@@ -403,7 +403,126 @@ What PvP and zero sum mean exactly, with golf as the example of a game that pass
 - **Golf** passes: what a hole pays in all is fixed by how many get their ball in, whoever is first.
 - **Wrecking a building** passes: it pays 200 new coins, less than the building cost, so friends lose by building for each other to wreck.
 
-Levers: the numbers of games in `zones.ts`, `thieves`, `STEAL_WISH`, and the multipliers. To try other numbers of games: `GAMES='{"herds":0}' node scripts/activity-share.mjs warzone`.
+Levers: the numbers of games and totems in `zones.ts`, and the multipliers. To try other numbers of games: `GAMES='{"herds":0}' node scripts/activity-share.mjs warzone`.
+
+### Competition and danger
+
+Every game has two scores from 0 to 10 (decided, 2027-01-01). They only count the game itself, never its surroundings, like the types in
+`designerGuide.md`.
+
+- **Competition**: 0 = everyone gains together, 5 = you play for yourself, 10 = what you win, someone else loses.
+- **Danger**: 0 = you lose nothing, around 5 = you can lose coins or things, 10 = you lose your life.
+
+**This is how we want it to be, not how it is measured**: first the intention, then the work towards it.
+
+![Every game, and where every zone should be, by competition (across) and danger (up)](docs/images/game-scores.svg)
+
+The danger of a zone is that of being there, so its surroundings count too: nobody attacks you in the Fire Jungle, but lightning, lava and
+wolves make it as dangerous as Frozen Hell. This is how the time played there should divide over the games (without ghosts and errands):
+
+![How the time in each zone should divide, by danger and by cooperation](docs/images/zone-time.svg)
+
+Safe, risky and dangerous are decided for the Meadows, Midland and Frozen Hell, and the other zones follow from those (see *What players do
+in each zone* in `designerGuide.md`). How cooperative a zone is, is decided too. In the Blooming Desert and the Fire Jungle the dangerous
+games are fighting wolves, which bots hardly do yet (0.3% of their time in games of 8 minutes, 2027-01-01). Draw the charts with `node scripts/score-chart.mjs`, in
+which the numbers are.
+
+The same for each game (decided, 2027-01-01). An empty cell is a game that is not meant to be played there:
+
+<!-- zone-time -->
+| % | Meadows | Blooming Desert | Fire Jungle | Goldwood | Midland | Ashlands | Snowfields | Frost Canyons | Frozen Hell |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Flowers | 35 | 30 | 30 | 20 | 3 | 3 | 5 | 6 | 6 |
+| Pigeons | 15 | 10 | 10 | 15 | 2 | 2 | 17 | 9 | 9 |
+| Keep-up | 17 | 8 | 4 | 12 | 12 | 9 |  |  |  |
+| Herding | 18 | 7 | 3 | 10 | 12 | 8 |  |  |  |
+| Bull chase | 10 |  |  |  |  |  |  |  |  |
+| Driving cattle | 5 | 5 | 3 |  | 6 | 5 |  |  |  |
+| Golf |  |  |  | 35 | 4 | 2 | 63 | 15 | 7 |
+| Mushrooms |  |  |  | 8 | 1 | 1 | 15 | 5 | 3 |
+| Pickpocketing |  |  |  |  | 10 | 9 |  | 13 | 14 |
+| Coin Magnet |  |  |  |  | 5 | 5 |  | 7 | 5 |
+| Trade |  |  |  |  | 5 | 6 |  | 5 | 5 |
+| Bone curse |  |  |  |  |  |  |  |  | 1 |
+| Fighting wolves |  | 40 | 50 |  | 10 | 18 |  |  |  |
+| Devil quests |  |  |  |  | 8 | 9 |  | 14 | 20 |
+| Angel quests |  |  |  |  | 7 | 9 |  | 7 |  |
+| Nobles and their hunters |  |  |  |  | 6 | 4 |  | 8 | 13 |
+| Guarding, defending a village |  |  |  |  | 2 | 3 |  | 1 | 6 |
+| Revenge, kill contracts |  |  |  |  | 3 | 2 |  | 4 | 5 |
+| Duels |  |  |  |  | 2 | 2 |  | 3 | 3 |
+| Robbing crates |  |  |  |  | 1 | 2 |  | 2 | 2 |
+| Law |  |  |  |  | 1 | 1 |  | 1 | 1 |
+<!-- /zone-time -->
+
+What is behind it:
+
+- In Frozen Hell devils (with guarding and defending) take twice the time of nobles and their hunters, and the bone curse at most 1%: both decided.
+- How much pickpocketing there is follows from the number of thief totems, each of which makes one thief at a time for 3 minutes.
+- Coin Magnet is small. Its magnet stays where it is (decided, 2027-01-01), and stealing three times as much did not make bots like it.
+- The Ashlands are about angels against devils, so those are the biggest games there after the wolves.
+- Flowers and pigeons both lean to cooperative, flowers the most. So the cooperative zones have more flowers than pigeons, and the competitive ones more pigeons than flowers.
+- Bull chases are only in the Meadows, which have the only bulls.
+
+The scores of the games:
+
+| Game | Competition | Danger | Why |
+| --- | --- | --- | --- |
+| Fighting wolves | 0 | 8 | Only others can free you, and you can die |
+| Keep-up, herding, bulls, cattle | 1 | 0 | Everyone who helps is paid |
+| Flowers | 2 | 0 | You pick for yourself, but there are often enough for everyone |
+| Pigeons | 3 | 0 | You shoot for yourself, at the same pigeons as the others |
+| Golf | 8 | 0 | Fixed prizes, and the first takes the best |
+| Mushrooms | 9 | 0 | Only one player gets each |
+| Trade | 6 | 4 | Bringing crates is honest work, but you can be robbed |
+| Bone curse | 8 | 4 | Costs coins, not your life |
+| Pickpocketing | 10 | 4 | Pure theft |
+| Coin Magnet | 10 | 5 | Pure theft, and you can lose all you stole |
+| Guarding, defending a village | 6 | 8 | Protecting people by fighting others |
+| Robbing crates | 9 | 8 | You take goods by force |
+| Angel quest | 6 | 9 | Protecting people by fighting devils |
+| Nobles, their hunters, law | 8 | 9 | Often in groups, against others |
+| Revenge, kill contracts | 9 | 9 | One against one |
+| Devil quest | 9 | 10 | Killing for coins, often in a pack |
+| Duel | 10 | 10 | The winner takes from the loser |
+
+Fighting wolves is the only game that is both dangerous and cooperative.
+
+Fine as it is (decided, 2027-01-01):
+
+- No game has a danger of 1 to 3, or 6 to 7: you risk nothing, some coins, or your life.
+- Most dangerous games are also very competitive. Left like this for now.
+
+### Trained bots
+
+Bots go for the cheapest goal: distance ÷ how much they like the game (`PREFERENCE`). Nothing in that looks at pay, so until 2027-01-01 a game could pay far too much or too little without any bot
+minding. Decided: bots stand in for people, and **coins are what they are trained on**. `npm run train:bots` tries out other likings in many games and keeps what earns more. So where trained
+bots go says something about the pay, and a game they leave pays too little for the time it takes. **Train again after changing what a game pays**, and then look at the shares.
+
+Trained over the three zones together (12 rounds of 36 games). Halfway, the crowd in a bloom stopped counting for less to who likes flowers more: trained bots had crowded into blooms, 46% of
+the picking time with more than four in `blooms.test.ts`. Liking, as a multiple of what it was:
+
+| Flowers | Pigeon shoot | Coin Magnet | Golf | Keep-up | Devil | Angel | Nobility | Law |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ×4.5 | ×0.4 | ×0.12 | ×0.45 | ×1.2 | ×1.3 | ×1.6 | ×1.5 | ×1.25 |
+
+The last four are within what chance does. The whole game with the bots of before and the trained ones, on the same seeds (8 games of 8 min a zone, 60 bots):
+
+| | Meadows | Midland | Frozen Hell |
+| --- | --- | --- | --- |
+| New coins a minute, all players | 5092 → 5294 | 3943 → 4988 | 2961 → 3724 |
+| Dangerous : risky : safe | 0 : 12 : 88 → 0 : 12 : 88 | 21 : 22 : 58 → 21 : 14 : 65 | 51 : 18 : 32 → 50 : 13 : 38 |
+| Time on flowers | 23% → 30% | 12% → 18% | 8% → 15% |
+| Keep-up | 10% → 10% | 8% → 13% | 1% → 2% |
+| Pigeon shoot | 10% → 4% | 5% → 2% | 5% → 2% |
+| Coin Magnet | 2% → 0% | 11% → 2% | 7% → 1% |
+| Golf | 5% → 3% | 5% → 4% | 3% → 1% |
+
+- **Coin Magnet** is not worth the time: who goes for it wins as much as the others there lose (G8), so an average player gets nothing for the walk and the search. About 6 to 33 coins a minute in training, 177 for flowers in the Meadows.
+- **Pigeon shoots and golf** pay less than flowers and keep-up once the walk counts: in the Meadows about 100 and 70 a minute, against 177 and 166.
+- **Keep-up is right at 4 a catch**: its liking hardly moved.
+- **Herding** pays 31 to 44 a minute and takes up to 20% of the time. Training does not touch it, nor picking pockets, mushrooms, duels or contracts: those have chances of their own.
+- Bots only learn where to go, not to play better. Where people are better or worse at a game than bots, it pays them more or less than this says. Coins are counted after what others take, without what is spent (on a new weapon after dying, for example).
 
 ## Flower blooms and crowds
 
@@ -762,7 +881,7 @@ someone presses E, and packs go where the most buildings are for the walk. Measu
 - For bigger packs: `PACK_WAIT` (20 s) and `PACK_ENOUGH` (4), how long and for how many bots wait.
 - With fewer than three devil totems, bots do not pay for protection of their shops (S7).
 
-**The law** (`rules/revenge.ts`). In the warzone 1.1 law totems a minute come up; 0.9 are taken, and 0.6 of those end with the killer dead. In the average
+**The law** (`rules/revenge.ts`) as it was until 2027-01-02, when a law totem was for one killer and stood where the victim came back. Not measured again since everyone who broke the law can be hunted. In the warzone 1.1 law totems a minute come up; 0.9 are taken, and 0.6 of those end with the killer dead. In the average
 zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what a revenge does (150, from the killer), so it makes no new coins.
 
 ## Favorite zones

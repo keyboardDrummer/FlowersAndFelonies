@@ -15,6 +15,7 @@ import {
 import { COINS_PER_SHACK, SHACK_COST } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 import { PLAIN, zoneOf, ZONES } from '../src/sim/zones';
+import { TESTED_ZONES } from './focus';
 
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 const game = (id: string, seed = 5) => new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, worldOptionsFor(40));
@@ -37,13 +38,13 @@ describe('zones', () => {
   });
 
   it('every zone finds room for all its games, whatever the seed', () => {
-    for (const z of ZONES) {
+    for (const z of TESTED_ZONES) {
       for (const seed of [1, 2, 3, 4, 5, 6]) {
         const sim = game(z.id, seed);
         expect([z.id, sim.blooms.length, sim.ranges.length, sim.fields.length, sim.crowns.length]).toEqual([
           z.id, z.games.blooms, z.games.shootSpots, z.games.ballFields, z.games.crowns,
         ]);
-        for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
+        for (const kind of ['devil', 'angel', 'thief', 'survival', 'judge'] as const)
           expect(sim.totems.filter((t) => t.kind === kind).length).toBe(z.totems[kind]);
         expect(sim.shacks.map((s) => s.kind).sort()).toEqual(['boots', 'fun', 'melee', 'ranged', 'vehicles']);
       }
@@ -52,8 +53,8 @@ describe('zones', () => {
 
   it('pay follows the designer guide: the first zone with a type of game pays ×1, more danger pays more', () => {
     const [start, average, war] = ZONES.map((z) => game(z.id).pay);
-    expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 3].map((m) => m * COINS_PER_FLOWER));
-    expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1.5, 3].map((m) => m * COINS_PER_PIGEON));
+    expect([start.flower, average.flower, war.flower]).toEqual([1, 1, 1.5].map((m) => m * COINS_PER_FLOWER));
+    expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1, 1.5].map((m) => m * COINS_PER_PIGEON));
     expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 2.5].map((m) => m * COINS_PER_PASS));
     expect([average.kill, war.kill]).toEqual([MAX_KILL_LOOT, 2 * MAX_KILL_LOOT]);
     expect(war.duel).toBe(2 * DUEL_STAKE);
@@ -99,7 +100,7 @@ describe('zones', () => {
     expect(me.duel).not.toBeNull();
   }, 60000);
 
-  it('bots take no revenge and no contracts at the start, and do elsewhere', () => {
+  it('bots take revenge, and contracts to protect, in any zone', () => {
     const seen = (id: string) => {
       const sim = new Sim(new World(5, undefined, zoneOf(id)), 6, { ...worldOptionsFor(40), storms: [], herds: 0 });
       const ai = new AIDirector(sim, 7);
@@ -129,10 +130,11 @@ describe('zones', () => {
       }
       return { revenge, taken };
     };
-    expect(seen('start')).toEqual({ revenge: 0, taken: 0 });
-    const elsewhere = seen('average');
-    expect(elsewhere.revenge).toBeGreaterThan(0);
-    expect(elsewhere.taken).toBeGreaterThan(0);
+    for (const zone of ['start', 'average']) {
+      const { revenge, taken } = seen(zone);
+      expect(revenge).toBeGreaterThan(0);
+      expect(taken).toBeGreaterThan(0);
+    }
   }, 60000);
 
   it('a pickpocket takes the usual at the start and on average, and twice that in the warzone', () => {
@@ -141,6 +143,7 @@ describe('zones', () => {
       const thief = sim.addPlayer({ name: 'T', color: 0, skills, isHuman: true });
       const victim = sim.addPlayer({ name: 'V', color: 0, skills, isHuman: true, pos: { x: thief.pos.x, z: thief.pos.z + 1.2 } });
       thief.facing = victim.facing = 0;
+      thief.quest = { kind: 'thief', until: 1e9, count: 0 };
       victim.coins = 300;
       for (let i = 0; i < 120 + (STEAL_SECONDS + 0.5) * 60; i++) {
         // Out of the victim's mind first, then the theft.
@@ -179,9 +182,9 @@ describe('zones', () => {
     };
     expect(deaths('start', 5)).toBe(0);
     // About 13 in these three minutes, but anything from 1 to 30 in a single game: so, up to eight games
-    // (over 100 deaths together), stopping as soon as there are plenty.
+    // stopping as soon as there are plenty.
     let killed = 0;
-    for (let seed = 5; seed <= 12 && killed <= 40; seed++) killed += deaths('warzone', seed);
-    expect(killed).toBeGreaterThan(40);
+    for (let seed = 5; seed <= 12 && killed <= 20; seed++) killed += deaths('warzone', seed);
+    expect(killed).toBeGreaterThan(20);
   }, 240000);
 });

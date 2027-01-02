@@ -55,7 +55,7 @@ import { zoneOf } from '../src/sim/zones';
 const node = (globalThis as { process?: { env: Record<string, string | undefined>; stdout: { write(s: string): void } } }).process;
 const env = node?.env ?? {};
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const quiet = { blooms: 0, mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: [], totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const quiet = { blooms: 0, mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: [], totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 } };
 const DT = 1 / 60;
 
 /** A game with one herd, reduced to one deer standing at an open, flat spot. */
@@ -455,7 +455,7 @@ describe('herding', () => {
 
   it('socialites with only slingshots form no team; one with coins buys a bow first', () => {
     const sim = new Sim(new World(9, undefined, zoneOf('average')), 6, { ...quiet, herds: 1 });
-    const ai = new AIDirector(sim, 3);
+    const ai = new AIDirector(sim, 1);
     const ps = [0, 1, 2, 3].map((i) => sim.addPlayer({ name: `C${i}`, color: 0, skills }));
     for (const p of ps) ai.add(p, { ...BOT_TYPES.socialite });
     const go = (seconds: number, stop: () => boolean) => {

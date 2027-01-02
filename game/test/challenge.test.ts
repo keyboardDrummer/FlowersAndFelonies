@@ -39,7 +39,7 @@ import { statusLine } from '../src/statusLine';
 
 const DT = 1 / 30;
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const none = { devil: 0, angel: 0, survival: 0, judge: 0 };
+const none = { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 };
 const quiet: SimOptions = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, golf: 0, storms: [], totems: none };
 const game = (opts: SimOptions = {}, seed = 3) => new Sim(new World(seed, undefined, zoneOf('start')), seed + 1, { ...quiet, ...opts });
 const player = (sim: Sim, pos: Vec2, isHuman = true) => sim.addPlayer({ name: 'P', color: 0, skills, isHuman, pos });

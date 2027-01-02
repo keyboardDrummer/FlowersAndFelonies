@@ -350,28 +350,22 @@ describe('a duel runs in the background', () => {
 });
 
 describe('duels between bots', () => {
-  it('bots call for duels, answer them, and fight them out', () => {
-    const seen: Record<string, number> = {};
-    // Now and then a game goes by without a duel won, so a few games may be needed.
-    for (let seed = 5; seed < 8 && !seen.duelWon; seed++) {
-      const sim = new Sim(new World(7), seed);
-      const ai = new AIDirector(sim, seed + 6);
-      const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 8 });
-      human.pos = v(60, 60);
-      const log = sim.log.bind(sim);
-      sim.log = (type, text, kind, ...rest) => {
-        const key = type === 'duelEnd' && kind === 'good' ? 'duelWon' : type;
-        seen[key] = (seen[key] ?? 0) + 1;
-        log(type, text, kind, ...rest);
-      };
-      for (let t = 0; t < 900 && !seen.duelWon; t += DT) {
+  it('bots call for none, since those pay nothing on average, but answer a human who does', () => {
+    const sim = new Sim(new World(7), 5);
+    const ai = new AIDirector(sim, 11);
+    const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 8 });
+    const go = (seconds: number, stop: () => boolean) => {
+      for (let t = 0; t < seconds && !stop(); t += DT) {
         ai.update(DT);
         sim.step(DT);
       }
-    }
-    expect(seen.duel ?? 0).toBeGreaterThanOrEqual(1);
-    expect(seen.duelWon ?? 0).toBeGreaterThanOrEqual(1);
-  });
+    };
+    go(300, () => sim.players.some((p) => p.duelSeek || p.duel));
+    expect(sim.players.filter((p) => p.duelSeek || p.duel)).toEqual([]);
+    human.duelSeek = { friendsOnly: false, since: sim.time };
+    go(300, () => !!human.duel);
+    expect(human.duel).not.toBeNull();
+  }, 60_000);
 
   it('no ritual finds a bloom', () => {
     const { sim, a } = setup();

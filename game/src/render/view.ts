@@ -375,6 +375,7 @@ const QUEST_LOOK = {
 const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string }> = {
   devil: { stone: 0x7a2a2a, glow: 0xff3b30, label: 'Devil totem' },
   angel: { stone: 0xf2efe6, glow: 0xffd54a, label: 'Angel totem' },
+  thief: { stone: 0x3a3f46, glow: 0x2fd6a0, label: 'Thief totem' },
   revive: { stone: 0x7fa6b8, glow: 0x5ff0ff, label: 'Revival totem' },
   survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Nobility totem' },
   judge: { stone: 0x262633, glow: 0xe6ecff, label: 'Judge totem' },
@@ -1327,6 +1328,25 @@ export class WorldView {
       shield.rotation.x = Math.PI / 2;
       shield.position.set(0, 1.2, 0.5);
       group.add(shield);
+    } else if (t.kind === 'thief') {
+      // A thief: a black mask around the eyes, a flat cap, and a bag of coins turning above.
+      const black = lambert(0x14161a);
+      const mask = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.51, 0.24, 16, 1, true), black);
+      mask.position.y = 2.4;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 0.2, 14), lambert(0x59636e));
+      cap.position.y = 2.72;
+      const peak = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.34), lambert(0x59636e));
+      peak.position.set(0, 2.66, 0.56);
+      group.add(mask, cap, peak);
+      const bag = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), lambert(0xb08a4e));
+      bag.position.y = 1.05;
+      const neck = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.3, 10), lambert(0xb08a4e));
+      neck.position.y = 1.42;
+      neck.rotation.x = Math.PI;
+      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 14), glowMat);
+      coin.rotation.x = Math.PI / 2;
+      coin.position.set(0, 1.05, 0.34);
+      spin.add(bag, neck, coin);
     } else if (t.kind === 'survival') {
       // A big crown on top, and four torches around the pillar: stand together here.
       const crown = buildCrown();
@@ -2045,7 +2065,9 @@ export class WorldView {
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
         ` <span class="coins">◉ ${(p === me ? p.coins : sim.shownCoins(p)) + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
-        (p !== me && sim.samePack(me, p) ? ' <span class="side pack">your pack</span>' : p !== me && sim.sameGuild(me, p) ? ' <span class="side guild">your guild</span>' : '');
+        (p !== me && sim.samePack(me, p) ? ' <span class="side pack">your pack</span>' : p !== me && sim.sameGuild(me, p) ? ' <span class="side guild">your guild</span>' : '') +
+        // Who hunts for the law sees who is wanted.
+        (p !== me && me?.quest?.kind === 'law' && sim.isOutlaw(p) ? ' <span class="side wanted">wanted</span>' : '');
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       const until = p.emote?.until ?? 0;
       if (pv.emoteUntil !== until) {

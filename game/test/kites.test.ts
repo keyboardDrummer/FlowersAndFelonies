@@ -22,7 +22,7 @@ const DT = 1 / 20;
 const world = new World(8);
 const EAST = v(1, 0);
 const WEST = v(-1, 0);
-const none = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, totems: { devil: 0, angel: 0, survival: 0 } };
+const none = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, totems: { devil: 0, angel: 0, thief: 0, survival: 0 } };
 
 /** A storm that stands still and does not strike, and someone just outside it on each of these sides. */
 function setup(sides: Vec2[], kind: StormKind = 'big') {

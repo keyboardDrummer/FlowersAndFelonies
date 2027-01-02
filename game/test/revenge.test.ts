@@ -328,13 +328,15 @@ describe('revenge', () => {
 });
 
 describe('revenge between bots', () => {
-  it('bots that were killed come back for revenge, and some get it', { timeout: 60000 }, () => {
+  it('bots that were killed come back for revenge, and some get it', { timeout: 120000 }, () => {
     let sworn = 0;
     let paid = 0;
-    for (const seed of [5, 6]) {
+    // (Until it happened: kills that may be revenged are rare among few bots.)
+    for (const seed of [5, 6, 7, 8]) {
+      if (paid) break;
       const sim = new Sim(new World(7), seed);
       const ai = new AIDirector(sim, 11);
-      const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 8 });
+      const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 16 });
       human.pos = v(150, 150);
       const log = sim.log.bind(sim);
       sim.log = (type, text, ...rest) => {
@@ -342,7 +344,7 @@ describe('revenge between bots', () => {
         if (type === 'kill' && text.includes('revenge!')) paid++;
         log(type, text, ...rest);
       };
-      for (let t = 0; t < 900; t += DT) {
+      for (let t = 0; t < 900 && !paid; t += DT) {
         ai.update(DT);
         human.pos = v(150, 150);
         sim.step(DT);

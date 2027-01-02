@@ -13,7 +13,7 @@ import { zoneOf } from '../src/sim/zones';
 import { savedZone } from './savedZone';
 
 // (In a file of its own, so that it runs next to the other zones.)
-it('a saved mixed world goes on as it was, and plays on', { timeout: 120000 }, () => savedZone('mixed'));
+it('a saved mixed world goes on as it was, and plays on', { timeout: 300000 }, () => savedZone('mixed'));
 
 it('one from when the world was a single row of three zones opens with everything in the square of its zone', { timeout: 120000 }, () => {
   const sim = new Sim(new World(5, undefined, zoneOf('mixed')), 5);

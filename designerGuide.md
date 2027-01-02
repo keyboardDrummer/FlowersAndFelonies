@@ -47,7 +47,7 @@ Together with how players relate to each other, this gives five types of games:
 | Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Bull chases: pairs on bikes, one rides and one shoots, keep up with a bull that stampedes across the land. The bigger it is, the more pairs have to shoot at once, and there is meat for each of them. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up while they have their backs to you), and everyone who helped is paid. Cattle drive: a big herd crosses the land for a few minutes, and a guild that sees it in time and holds the line around it can bring it to a stable |
 | Cooperative dangerous | Everyone gains by playing well together, and dies when they do not | Wolves that come for the stable of a town (proposed). A wolf that has you can only be taken off by someone else, a kill pays everyone around, and a closed wall around the town stops them altogether |
 | Competitive safe | Players compete, and losing only costs you the win | Golf: everyone plays their own ball to the same flag at the same time, and the first in the hole wins. Mushrooms: hidden near trees, and worth more and more until they burst. Whoever finds one chooses between picking it now and letting it ripen, while others may find it too |
-| Competitive risky | Players take things from each other | Pickpocketing. Trade: bringing a crate of goods from one town to another, while anyone can make you drop it and be paid instead. Coin Magnet (it was hide and seek): one player sneaks around with a magnet that pulls the coins out of everyone's pockets, faster the closer they are, and whoever catches them takes the magnet and all they stole. No new coins (decided) |
+| Competitive risky | Players take things from each other | Stealing coins or crates from behind someone's back: allowed on the quest of a thief totem, and against the law without one (decided, 2027-01-02). Trade: bringing a crate of goods from one town to another, while anyone can make you drop it and be paid instead. Coin Magnet (it was hide and seek): one player sneaks around with a magnet that pulls the coins out of everyone's pockets, faster the closer they are, and whoever catches them takes the magnet and all they stole. No new coins (decided) |
 | Competitive dangerous | Players kill each other to win | Devil and angel quests, duel. Nobility (it was the survival quest): a few nobles tax everyone around them, cannot hide, and lose twice what they collected to whoever kills them (decided) |
 
 The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
@@ -80,7 +80,7 @@ Whatever a player gets for beating another player comes out of the loser's pocke
 - **A devil steals.** Each kill takes part of the victim's coins, twice what a pickpocket would take. That makes the rich worth hunting and leaves newcomers alone.
 - **An angel, an avenger, a duelist and whoever hunts nobles** also take coins from the one they beat. A noble loses twice what the taxes brought them (decided), so that dying costs more than it won.
 - **No revenge on a devil.** Killing is what the quest is about, and with revenge a devil had many of its victims after it. A devil gets none on the angel who killed it either: that is what the angel's quest is about. Revenge is for the other kills.
-- **The law.** A revenge that the victim leaves is there for others to take, at a law totem where the victim came back: someone else can be the police. It pays the same, out of the killer's pocket.
+- **The law** (decided, 2027-01-02). Who kills someone that may take revenge, or steals without the quest of a thief totem, breaks the law and is wanted for 10 minutes. Hunting nobles is no crime. Anyone who broke no law can take a quest at a law totem, which stand in every zone, to hunt all who are wanted. Each crime is punished by itself: every killing by the law takes one fine out of the outlaw's pocket, so who broke the law three times has to be killed three times. Stealing costs twice what was stolen, killing 300 coins, or twice what the crates were worth that it was for. That is the same in every zone: the fines are there to make crime not worth it anywhere.
 - **Raids are not scheduled.** They come from devil totems that take a group: its members gain nothing by killing each other or wrecking each other's buildings, so they do it to others, together.
 - New coins come only from work: games, or the part of a game, that is not about beating someone. So the hunters, thieves and nobles live off the players of safe games: with too many hunters, there is little left to steal.
 
@@ -174,29 +174,36 @@ So Midland is a desert in autumn, and a cooperative dangerous zone is a jungle i
 - *Safe*: nothing takes what you have: no lightning, no thieves, no coin magnets, no totems that ask you to kill, and bots attack nobody. New players start in the Meadows.
 - *Dangerous together*: if players do not threaten each other, something else must. That is the lightning: it kills and burns shops, and it takes a team with kites to pull a big storm off a town. Wolves are the other: they come for a town with a stable and for anyone they meet, and it takes a team with weapons, or a closed wall, to stop them.
 
-AI players attack nobody in the safe and the cooperative zones: when annoyed they use only their slingshot, which kills nobody. Nothing forbids humans to steal, kill or duel there, but no quest invites them to. All numbers below are starting points to be tuned by playtesting. Where this chapter says start, average and warzone it is about those three zones, the diagonal from the safest to the wildest: they are balanced, and the six others are new.
+AI players attack nobody in the safe and the cooperative zones: when annoyed they use only their slingshot, which kills nobody. There are no thief totems there, so stealing is always against the law (decided, 2027-01-02). Anyone can fight there, but devil kills, duels and kill contracts pay nothing (decided, 2027-01-02). To get the crate that someone carries you have to kill them or steal it from behind, and then your victim or the law can come after you: revenge and the law pay everywhere, and that is what should keep people from it. So they take twice what the crates were worth, if that is more than usual (decided, 2027-01-02). That does not stop a robber with few coins, which is fine for now. Bots do not know which zone they are in (decided, 2027-01-01): what they do differently there follows from its rules, its games and what those pay. They want no duels anywhere, since those pay nothing on average (2027-01-02); they only answer a human who calls for one. All numbers below are starting points to be tuned by playtesting. Where this chapter says start, average and warzone it is about those three zones, the diagonal from the safest to the wildest: they are balanced, and the six others are new.
 
 ## What players do in each zone
 
-Decided for the three zones of the diagonal, as shares of the time players spend playing (since 2027-01-01 the Meadows are quite safe, so there it is 0 : 0 : 100 instead of 0 : 10 : 90):
+Shares of the time players spend playing, as dangerous / risky / safe. Bold is decided (2027-01-01; before, Midland was 25 / 25 / 50 and the Meadows 0 / 10 / 90), and the other zones follow from those three:
 
-| | Start | Average | Warzone |
+| | Safe | Mixed | Dangerous |
 | --- | --- | --- | --- |
-| Dangerous | 0% | 25% | 50% |
-| Risky | 0% | 25% | 25% |
-| Safe | 100% | 50% | 25% |
+| **Competitive** | 0 / 0 / 100% | 40 / 25 / 35% | **50 / 25 / 25%** (Frozen Hell) |
+| **Mixed** | 0 / 0 / 100% | **40 / 20 / 40%** (Midland) | 50 / 20 / 30% |
+| **Cooperative** | **0 / 0 / 100%** (Meadows) | 40 / 0 / 60% | 50 / 0 / 50% |
 
-So dangerous : risky : safe is 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone. Ghosts and errands such as shopping are left out. It is time and not the number of games, because pickpocketing and duels have no place on the map to count. `node scripts/activity-share.mjs start` (or `average`, `warzone`) measures it; `balanceGuide.md` has the results.
+- Dangerous time follows how dangerous the zone is: 0%, 40% or 50%.
+- Risky time is players taking from each other, so it follows how competitive the zone is: 0%, 20% or 25%. A safe zone has none.
+- In the cooperative zones the dangerous games are cooperative too: fighting wolves.
+
+Ghosts and errands such as shopping are left out. It is time and not the number of games, because duels have no place on the map to count. `node scripts/activity-share.mjs start` (or `average`, `warzone`) measures it; `balanceGuide.md` has the results.
 
 A starting point for how that divides over the types of games (only the shares above are decided):
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | 50% | 10% | 5% |
-| Cooperative safe | 50% | 15% | 0% |
-| Competitive safe | 0% | 25% | 20% |
-| Competitive risky | 0% | 25% | 25% |
-| Competitive dangerous | 0% | 25% | 50% |
+| Solo safe | 50% | 5% | 15% |
+| Cooperative safe | 50% | 30% | 0% |
+| Competitive safe | 0% | 5% | 10% |
+| Competitive risky | 0% | 20% | 25% |
+| Competitive dangerous | 0% | 30% | 50% |
+| Cooperative dangerous | 0% | 10% | 0% |
+
+These fit how competitive each zone should be: see *Competition and danger* in `balanceGuide.md`, also for the other zones.
 
 ## The bone curse
 

@@ -4,7 +4,7 @@ import { dist } from '../src/sim/math';
 import { worldOptionsFor } from '../src/sim/roster';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
-import { ZONES } from '../src/sim/zones';
+import { TESTED_ZONES } from './focus';
 
 const DT = 1 / 30;
 
@@ -17,7 +17,7 @@ function run(sim: Sim, seconds: number, each: () => void) {
 
 // (In a file of its own, so that it runs next to the other tests.)
 describe('blooms', () => {
-  it.each(ZONES)('keep away from the other games in the zone $id, and still travel', (z) => {
+  it.each(TESTED_ZONES)('keep away from the other games in the zone $id, and still travel', (z) => {
     // Averaged over some maps: on one in three, a bloom gets stuck between games for a while.
     let over = 0;
     let looks = 0;

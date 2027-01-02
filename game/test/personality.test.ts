@@ -9,7 +9,6 @@ import {
   BUILD_RESERVE,
   CAUTION,
   DUEL_ANSWER,
-  DUEL_WISH,
   GANG_WISH,
   isTeamPlayer,
   lean,
@@ -83,7 +82,7 @@ describe('personalities', () => {
   });
 
   it('the aggressive fight and take, the peaceful hide', () => {
-    for (const l of [DUEL_WISH, DUEL_ANSWER, GANG_WISH, REVENGE_WISH, ARM_WISH, ARM_WISH_UNARMED, STUN_WISH, PREFERENCE.devil]) {
+    for (const l of [DUEL_ANSWER, GANG_WISH, REVENGE_WISH, ARM_WISH, ARM_WISH_UNARMED, STUN_WISH, PREFERENCE.devil]) {
       expect(lean(l, wolf)).toBeGreaterThan(lean(l, hermit));
       expect(lean(l, pack)).toBeGreaterThan(lean(l, socialite));
       expect(lean(l, wolf)).toBeGreaterThan(lean(l, socialite));
@@ -114,7 +113,7 @@ describe('personalities', () => {
     for (const b of botProfiles(100)) expect(weaponsLiked(b.personality).map((x) => x.weapon).sort()).toEqual(liked[botType(b.personality)]);
   });
 
-  it('in the same games, lone wolves duel and turn devil more, and socialites prefer keep-up and play survivals more', () => {
+  it('in the same games, lone wolves turn devil more, and socialites prefer keep-up and play survivals more', () => {
     const DT = 1 / 20;
     const n = { wolf: { duels: 0, devil: 0, ball: 0, hunt: 0, survival: 0 }, socialite: { duels: 0, devil: 0, ball: 0, hunt: 0, survival: 0 } };
     // Many games, since survivals and devil quests are rare: fewer than one of each a game.
@@ -139,7 +138,8 @@ describe('personalities', () => {
         }
       }
     }
-    expect(n.wolf.duels).toBeGreaterThan(n.socialite.duels);
+    // Nobody asked for a duel: bots do not, since on average it pays nothing.
+    expect(n.wolf.duels + n.socialite.duels).toBe(0);
     expect(n.wolf.devil).toBeGreaterThan(n.socialite.devil);
     // Against flowers, since socialites are away herding deer for a good part of the time.
     // (How much more varies a lot: a game of keep-up draws whoever is around.)
@@ -151,7 +151,7 @@ describe('personalities', () => {
 
 describe('picking up weapons', () => {
   it('a bot that picked one up with E can pick up another right after', () => {
-    const sim = new Sim(new World(7), 5, { totems: { devil: 0, angel: 0, survival: 0, judge: 0 } });
+    const sim = new Sim(new World(7), 5, { totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 } });
     const ai = new AIDirector(sim, 11);
     const p = sim.addPlayer({ name: 'B', color: 0, skills: { sight: 4, sixthSense: 4, running: 4 } });
     ai.add(p, { ...BOT_TYPES['lone wolf'] });

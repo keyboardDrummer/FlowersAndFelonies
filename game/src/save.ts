@@ -320,7 +320,8 @@ function open(save: WorldSave, allAfresh: boolean): OpenWorld {
   // (They stay in the square that is theirs, wherever they were for a moment.)
   if (world.mixed) for (const b of ai.brains) b.home = state.bots?.[b.player.id]?.home ?? b.home;
   // Totems of a kind that this world did not have yet.
-  if (!afresh.has('totems')) for (const t of fresh) if (!things(state.totems).some((x) => x.kind === t.kind)) sim.totems.push({ ...t, id: sim.nextTotemId++ });
+  const kinds = new Set(sim.totems.map((t) => t.kind));
+  if (!afresh.has('totems')) for (const t of fresh) if (!kinds.has(t.kind)) sim.totems.push({ ...t, id: sim.nextTotemId++ });
   tidy(sim, newLand);
   // The friends who were there when it closed are not back yet.
   for (const p of [...sim.players]) if (p.isHuman && p !== me) sim.goAway(p.id, false);

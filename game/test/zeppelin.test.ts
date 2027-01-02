@@ -41,7 +41,7 @@ import { startPlaytest } from '../src/playtest';
 const world = new World(7);
 const build = { sight: 4, sixthSense: 4, running: 4 };
 const DT = 1 / 60;
-const NONE = { blooms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } };
+const NONE = { blooms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, thief: 0, revive: 1, survival: 0, judge: 0 } };
 /** Open, dry and fairly level for 25 m around. */
 const OPEN = (() => {
   for (let x = -160; x < 160; x += 3)

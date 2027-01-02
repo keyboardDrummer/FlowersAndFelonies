@@ -88,10 +88,7 @@ export class ReviverRules extends OnSim {
     }
     if (livesOf(s) === REVIVER_LIVES) s.lifeAt = this.time + LIFE_EVERY;
     s.lives = livesOf(s) - 1;
-    const foe = this.player(p.revengeOn ?? -1);
     this.revive(p, s);
-    // As at any revival totem: they leave their revenge to whoever wants to take it.
-    if (foe) this.placeLawTotem(p, foe, s.pos);
     const whose = s.owner === p.id ? 'their own' : `${s.ownerName}'s`;
     this.log('revive', `${p.name} came back to life at ${whose} revival totem${cost ? ` (+${cost} for ${s.ownerName})` : ''}`, 'info', [p.id, s.owner], s.pos);
   }

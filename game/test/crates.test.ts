@@ -35,7 +35,7 @@ import { zoneOf } from '../src/sim/zones';
 
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 const DT = 1 / 30;
-const quiet = { blooms: 0, shootSpots: 0, crowns: 0, ballFields: 0, herds: 0, mushrooms: 0, storms: [], totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const quiet = { blooms: 0, shootSpots: 0, crowns: 0, ballFields: 0, herds: 0, mushrooms: 0, storms: [], totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 } };
 const worlds = new Map<string, World>();
 
 /** Two towns about 100 m apart, the first with two shops; nobody else around. */
@@ -234,14 +234,19 @@ describe('crates of goods', () => {
     expect(sim.crates).not.toContain(c);
   });
 
-  it('are lost when a stone or a blade hits you, and the thief is paid instead: no new coins', () => {
+  it('are not lost to a stone, but when you are killed, and then the robber is paid instead: no new coins', () => {
     for (const how of ['stone', 'blade']) {
       const { sim, ann, bea, home, away } = setup('average');
       const c = pickUp(sim, ann);
       // (Nobody lives where it was made by now: that would pay Bea too.)
       sim.shacks.splice(0, sim.shacks.length, ...sim.shacks.filter((s) => s.kind !== 'hovel'));
-      if (how === 'stone') sim.stun(ann, bea);
-      else sim.kill(ann, bea, 'sword', 'sword');
+      if (how === 'stone') {
+        sim.stun(ann, bea);
+        run(sim, 0.1);
+        expect([ann.crate, c.carrier]).toEqual([c.id, ann.id]);
+        continue;
+      }
+      sim.kill(ann, bea, 'sword', 'sword');
       run(sim, 0.1);
       expect([ann.crate, c.carrier]).toEqual([null, null]);
       bea.pos = { ...c.pos };
@@ -368,8 +373,8 @@ describe('bots and crates', () => {
     expect(dist(p.pos, away.pos)).toBeGreaterThan(5); // it did not sell it
   });
 
-  it('rob someone with a crate where bots fight, but not in the Meadows', () => {
-    for (const zone of ['average', 'start']) {
+  it('rob someone with a crate in any zone, but not with more coins to lose to the law than it brings', () => {
+    for (const [zone, coins] of [['average', 0], ['start', 0], ['average', 1000], ['start', 1000]] as const) {
       const { sim, ann, bea } = setup(zone);
       sim.removePlayer(bea.id);
       const c = pickUp(sim, ann);
@@ -377,10 +382,11 @@ describe('bots and crates', () => {
       for (let i = 0; i < 4; i++) {
         const b = bot(sim, 'lone wolf', add(ann.pos, v(8 + i * 2, 4)), ai);
         b.player.carried = b.player.item = 'sword';
+        b.player.coins = coins;
       }
       play(sim, ai, 25, () => ann.ghost);
-      expect(ann.ghost).toBe(zone === 'average');
-      if (zone === 'average') {
+      expect(ann.ghost).toBe(!coins);
+      if (!coins) {
         // And whoever did it takes the crate along.
         play(sim, ai, 15, () => c.carrier !== null);
         expect(c.carrier).not.toBe(null);

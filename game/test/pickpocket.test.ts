@@ -23,6 +23,7 @@ import {
   STEAL_MIN,
   STEAL_NOTICE_SECONDS,
   STEAL_SECONDS,
+  THIEF_QUEST_SECONDS,
 } from '../src/sim/sim';
 import { staminaMax, WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
@@ -51,11 +52,12 @@ const OPEN = (() => {
 
 /** A victim facing +z, and a thief sneaking right behind them, long enough to be out of mind. */
 function setup() {
-  const sim = new Sim(world, 5, { blooms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
+  const sim = new Sim(world, 5, { blooms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, thief: 0, revive: 1, survival: 0, judge: 0 } });
   const victim = sim.addPlayer({ name: 'Vic', color: 0, skills: build, pos: OPEN });
   const thief = sim.addPlayer({ name: 'Tess', color: 0, skills: build, isHuman: true, pos: add(OPEN, v(0, -1.2)) });
   victim.facing = thief.facing = 0;
   victim.coins = 300;
+  thief.quest = { kind: 'thief', until: 1e9, count: 0 };
   hold(sim, 2, { [thief.id]: { sneak: true } });
   return { sim, victim, thief };
 }
@@ -146,13 +148,14 @@ describe('pickpocketing', () => {
   });
 
   it('a bot that was caught leaves its victim alone', () => {
-    const sim = new Sim(new World(7, undefined, zoneOf('warzone')), 1, { blooms: 0, mushrooms: 0, herds: 0, crowns: 0, storms: [], shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
+    const sim = new Sim(new World(7, undefined, zoneOf('warzone')), 1, { blooms: 0, mushrooms: 0, herds: 0, crowns: 0, storms: [], shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, thief: 0, revive: 1, survival: 0, judge: 0 } });
     sim.shacks.length = 0;
     const ai = new AIDirector(sim, 1);
     const at = sim.findTotemSpot();
     const victim = sim.addPlayer({ name: 'Vic', color: 0, skills: build, isHuman: true, pos: at });
     victim.coins = 300;
     const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build, pos: add(at, v(0, 10)) });
+    bot.quest = { kind: 'thief', until: 1e9, count: 0 };
     ai.add(bot, BOT_TYPES['lone wolf']);
     let caught = 0;
     let face = 0;
@@ -186,18 +189,49 @@ describe('pickpocketing', () => {
     expect(thief.coins).toBe(loot(300));
   });
 
-  it('bots sneak up on someone from in front and rob them, most of all in Frozen Hell and not in the Meadows', () => {
+  it('is allowed for a while with the quest of a thief totem', () => {
+    const { sim, thief } = setup();
+    thief.quest = null;
+    // The totem gives it for a while, and moves elsewhere.
+    sim.totems.push({ id: 99, kind: 'thief', pos: { ...thief.pos }, readyAt: 0, charges: 1 });
+    hold(sim, 0.1, {});
+    hold(sim, 0.1, { [thief.id]: { interact: true } });
+    expect(thief.quest).toMatchObject({ kind: 'thief', count: 0 });
+    expect(sim.totems.find((t) => t.id === 99)!.readyAt).toBeGreaterThan(sim.time);
+    hold(sim, 2, { [thief.id]: { sneak: true } });
+    hold(sim, STEAL_SECONDS + 0.2, { [thief.id]: grab });
+    expect([thief.coins, thief.quest!.count]).toEqual([loot(300), loot(300)]);
+    hold(sim, THIEF_QUEST_SECONDS, {});
+    expect(thief.quest).toBeNull();
+    expect(sim.isOutlaw(thief)).toBe(false);
+  });
+
+  it('takes the crate that someone carries, in place of their coins', () => {
+    for (const quest of [true, false]) {
+      const { sim, thief, victim } = setup();
+      if (!quest) thief.quest = null;
+      const c = { id: 1, goods: 'cheese' as const, town: 'A', from: -5, made: add(victim.pos, v(100, 0)), to: -6, pos: { ...victim.pos }, slot: null, carrier: victim.id, wagon: null, until: null };
+      sim.crates.push(c);
+      victim.crate = 1;
+      hold(sim, STEAL_SECONDS + 0.2, { [thief.id]: grab });
+      expect([victim.crate, thief.crate, c.carrier, victim.coins]).toEqual([null, 1, thief.id, 300]);
+      expect(sim.isOutlaw(thief)).toBe(!quest);
+    }
+  });
+
+  it('bots on that quest sneak up on someone from in front and rob them, and without it they do not', () => {
     const count: number[] = [];
-    for (const zone of ['start', 'average', 'warzone'] as const) {
+    for (const [zone, quest] of [['average', false], ['average', true], ['warzone', true]] as const) {
       let robbed = 0;
       for (const seed of [1, 2, 3, 4]) {
-        const sim = new Sim(new World(7, undefined, zoneOf(zone)), seed, { blooms: 0, mushrooms: 0, herds: 0, crowns: 0, storms: [], shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
+        const sim = new Sim(new World(7, undefined, zoneOf(zone)), seed, { blooms: 0, mushrooms: 0, herds: 0, crowns: 0, storms: [], shootSpots: 0, ballFields: 0, golf: 0, totems: { devil: 0, angel: 0, thief: 0, revive: 1, survival: 0, judge: 0 } });
         sim.shacks.length = 0;
         const ai = new AIDirector(sim, seed);
         const at = sim.findTotemSpot();
         const victim = sim.addPlayer({ name: 'Vic', color: 0, skills: build, isHuman: true, pos: at });
         victim.coins = 300;
         const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build, pos: add(at, v(0, 10)) });
+        if (quest) bot.quest = { kind: 'thief', until: 1e9, count: 0 };
         ai.add(bot, BOT_TYPES['lone wolf']);
         for (let t = 0; t < 40 && !bot.coins; t += DT) {
           ai.update(DT);
@@ -212,12 +246,9 @@ describe('pickpocketing', () => {
       }
       count.push(robbed);
     }
-    expect(count[2]).toBeGreaterThanOrEqual(3);
-    const keen = ['start', 'average', 'warzone'].map((id) => zoneOf(id).thieves ?? 0);
-    // Where it is safe, nobody takes what you have.
-    expect(keen[0]).toBe(0);
     expect(count[0]).toBe(0);
-    expect(keen).toEqual([...keen].sort((a, b) => a - b));
+    expect(count[1]).toBeGreaterThanOrEqual(3);
+    expect(count[2]).toBeGreaterThanOrEqual(3);
   });
 
   it('cannot be done from a bike', () => {
@@ -250,7 +281,7 @@ describe('pickpocketing', () => {
   });
 
   it('the playtest has bots to steal from and a cobbler', () => {
-    const sim = new Sim(new World(11), 5, { blooms: 1, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 } });
+    const sim = new Sim(new World(11), 5, { blooms: 1, shootSpots: 0, totems: { devil: 0, angel: 0, thief: 0, revive: 1 } });
     const test = startPlaytest('pickpocket', sim, { humanName: 'Me', humanSkills: build, humanTag: null });
     expect(sim.shacks.map((s) => s.kind)).toEqual(['boots']);
     expect(dist(sim.shacks[0].pos, test.me.pos)).toBeLessThan(15);

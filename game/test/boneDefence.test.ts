@@ -19,7 +19,7 @@ const nature = { aggression: 0.5, teamwork: 0.2, creativity: 0 };
 const ARMS: (Weapon | null)[] = [null, 'sword', 'swordShield', 'axe', 'spear', 'bow', 'shield'];
 
 function caught(world: World, seed: number, arm: Weapon | null, skeletons: number): boolean {
-  const sim = new Sim(world, seed, { storms: [], herds: 0, crowns: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } });
+  const sim = new Sim(world, seed, { storms: [], herds: 0, crowns: 0, totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 } });
   const ai = new AIDirector(sim, seed + 1);
   const rng = new Rng(seed * 31 + 7);
   const c = sim.curses[0];

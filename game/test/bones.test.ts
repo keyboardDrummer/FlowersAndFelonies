@@ -24,7 +24,7 @@ const skills = { sight: 4, sixthSense: 4, running: 4 };
 
 /** Frozen Hell with an open spot, and nothing else going on there. */
 function game() {
-  const sim = new Sim(new World(3, undefined, zoneOf('warzone')), 4, { storms: [], herds: 0, crowns: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } });
+  const sim = new Sim(new World(3, undefined, zoneOf('warzone')), 4, { storms: [], herds: 0, crowns: 0, totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 } });
   sim.weaponSurvival = 0;
   const w = sim.world;
   const rng = new Rng(9);

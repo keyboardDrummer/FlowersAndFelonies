@@ -29,10 +29,10 @@ export interface Unwelcome {
 }
 /** From this far off an emoji over someone's head is noticed (name tags show up to 45 m). */
 export const EMOTE_RANGE = 30;
-export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge' | 'law';
+export type TotemKind = 'devil' | 'angel' | 'thief' | 'revive' | 'survival' | 'judge' | 'law';
 export type Item = Weapon | 'slingshot';
 export type Sport = 'pigeons';
-export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
+export type QuestKind = 'devil' | 'angel' | 'thief' | 'law' | 'revenge' | 'survival';
 /** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
 export type RitualKind = 'duel' | 'compass' | 'devil' | 'flowerGuide';
 export interface PlayerInput {
@@ -136,10 +136,16 @@ export const emptyInput = (): PlayerInput => ({
   sense: false,
   use: false,
 });
+/** Something someone did against the law: what it costs them when they are killed for it, until when that can be, and whom they did it to (player id). */
+export interface Crime {
+  fine: number;
+  until: number;
+  victim: number;
+}
 export interface Quest {
   kind: QuestKind;
   until: number;
-  /** Kills (devil), devils killed (angel) or taxes collected (nobility: 'survival') so far. */
+  /** Kills (devil), devils killed (angel), coins stolen (thief), crimes punished (law) or taxes collected (nobility: 'survival') so far. */
   count: number;
   /** A group of nobles, or a pack of devils: the same for all its members. */
   group?: string;
@@ -147,9 +153,9 @@ export interface Quest {
   payAt?: number;
   /** The killer a revenge is on (player id). */
   foe?: number;
-  /** A revenge someone else left, taken at a law totem: whose killing it is for (player id). */
-  law?: number;
-  /** During a revenge: the compass to the killer shows until this time. */
+  /** What the crates were worth that the killer killed for, if any. */
+  robbedOf?: number;
+  /** During a revenge or a law quest: the compass to the killer, or to the nearest outlaw, shows until this time. */
   compassUntil?: number;
 }
 /**
@@ -230,6 +236,10 @@ export interface Player {
   ghost: boolean;
   /** A ghost's killer (player id), on whom it can take revenge at a judge totem. Null: no revenge to take. */
   revengeOn: number | null;
+  /** The crimes they can still be punished for, the oldest first (see revenge.ts). Left out: none. */
+  crimes?: Crime[];
+  /** What the crates were worth that they were last killed for: that raises what revenge and the law take (see revenge.ts). */
+  robbedOf?: number;
   /** Whoever killed them last (player id), also once they are back: they can put a reward on them from anywhere. */
   killedBy: number | null;
   /** In a zone at war: the village they belong to, by name, if any (see war.ts). */

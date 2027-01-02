@@ -30,12 +30,12 @@ It does the first of these that applies:
 4. **It is a ghost.** It may shop on the way, or go for revenge, and otherwise heads to a revival totem.
 5. **It has the coin magnet, carries a crate, or is halfway a hole of golf.** It goes on with that.
 6. **It wants a weapon or boots**, and can pay for them nearby.
-7. **It has a quest or a duel.** Nobility, devil, duel, revenge or angel. A bot in a gang hunts nobles here.
+7. **It has a quest or a duel.** Nobility, devil, duel, revenge, angel or thief. A bot in a gang hunts nobles here.
 8. **A contract or its village.** It guards what it promised to protect, goes to take a contract, hunts whom it is paid to kill, or defends its village.
 9. **Someone with a crate to rob, or a crate on the ground**, then a storm to pull away with a kite, and then building, prices or decorating that it had already started on.
 10. **A game with others that it is in.** A pigeon shoot under way, then its herding team.
-11. **A mushroom it found that is about ripe**, and then someone's pocket to pick.
-12. **Otherwise: the cheapest goal** of flower hunt, pigeon shoot, keep-up field, coin magnet, golf, or a devil, angel, nobility or law totem. Between two goals it may first shop, bring a crate to another town, look after its own shops, or decorate.
+11. **A mushroom it found that is about ripe.**
+12. **Otherwise: the cheapest goal** of flower hunt, pigeon shoot, keep-up field, coin magnet, golf, or a devil, angel, thief, nobility or law totem. Between two goals it may first shop, bring a crate to another town, look after its own shops, or decorate.
     - cost = (distance + 5 m) ÷ how much its personality likes it
     - × more or less for the players already there or on the way (see below)
     - × a random whim between 0.55 and 1.8
@@ -46,13 +46,13 @@ Two things cut across this list. A bot without a quest or duel that sees a devil
 
 The cost makes a bot go for what earns coins closest by. Its personality makes favourite activities count as closer (see Personality). The random whim keeps them from all flocking to the same place. What others do matters too:
 
-- **Totems.** Every other player heading for a devil, angel or law totem adds 100%, because only one player gets its quest. Nobles being gathered, or devils who wait for each other in Frozen Hell, work the other way: the more there are, the closer it counts.
+- **Totems.** Every other player heading for a devil, angel or law totem adds 100%, because only one player gets its quest (for the law totem so that they do not all go). Nobles being gathered, or devils who wait for each other in Frozen Hell, work the other way: the more there are, the closer it counts.
 - **Pigeon shoots.** For a soloist, every other player there adds 30%. For a team player, up to three others make it count as closer.
 - **Golf and Coin Magnet.** Company makes these count as closer too, up to four or five others. A coin magnet with nobody else around costs double: there is no one to rob.
 
 A few adjustments apply on top:
 
-- Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 75 m walk. Every player over four (itself included) that it sees there adds 50 m, and in a bloom that crowded it looks every 10 s whether something else is better. A bloom has no end, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
+- Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 75 m walk. Every player over four (itself included) that it sees there adds 50 m, however much it likes flowers, and in a bloom that crowded it looks every 10 s whether something else is better. A bloom has no end, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
 - A flock with 3 or fewer pigeons left costs double.
 - An empty keep-up field costs triple, because the game needs company.
 - An angel totem is less attractive while nobody is on a devil's quest.
@@ -77,19 +77,21 @@ The corners of the first two axes are the four plain types of bots:
 
 Not every corner has a type. The only creative one is the **Artist**, solitary and peaceful: a hermit in all it does, that decorates as well. In the tables below, an artist is a hermit.
 
-Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 3.2 means a devil totem 32 m away feels like 10 m to a lone wolf.
+Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 4.2 means a devil totem 42 m away feels like 10 m to a lone wolf.
 
 | Counts as closer | Lone wolf | Pack hunter | Hermit | Socialite |
 | --- | --- | --- | --- | --- |
-| Flower hunt | 1 | 1 | 1.5 | 1.1 |
-| Pigeon shoot | 1.6 | 1.6 | 1.5 | 1.5 |
-| Coin Magnet | 0.35 | 0.3 | 0.35 | 0.25 |
-| Golf | 1.5 | 1.5 | 1.3 | 1.3 |
-| Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
-| Devil totem | 3.2 | 2 | 1.2 | 1.2 |
-| Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |
-| Nobility totem | 0.6 | 1.2 | 0.6 | 1.2 |
-| Law totem | 1 | 2.4 | 0.4 | 1 |
+| Flower hunt | 4.5 | 4.5 | 6.7 | 4.9 |
+| Pigeon shoot | 0.65 | 0.65 | 0.6 | 0.6 |
+| Coin Magnet | 0.04 | 0.035 | 0.04 | 0.03 |
+| Golf | 0.7 | 0.7 | 0.6 | 0.6 |
+| Keep-up | 0.65 | 1.3 | 0.65 | 1.3 |
+| Devil totem | 4.2 | 2.6 | 1.6 | 1.6 |
+| Angel totem | 1.3 | 2.8 | 1.3 | 1.9 |
+| Nobility totem | 0.9 | 1.9 | 0.9 | 1.9 |
+| Law totem | 1.3 | 3 | 0.5 | 1.3 |
+
+How the types differ is made up. How much all of them like each game was **trained on coins** (2027-01-01, `npm run train:bots`): bots tried out other likings in hundreds of games, and what those who earned more had in common became the new ones. They stand in for people who want coins, so a game they avoid pays too little for the time it takes. See *Trained bots* in `balanceGuide.md`.
 
 | Chance that it... | Lone wolf | Pack hunter | Hermit | Socialite |
 | --- | --- | --- | --- | --- |
@@ -181,7 +183,7 @@ Bots show human players what they want with an emoji over their head, for 3 seco
 - **Socialites look for someone to play keep-up with** (👋🏐). One alone at a post, where it takes two to play, invites a human within 30 m and waits 20 s for them instead of giving up after 8 s. With a human near an empty field to ask, that field does not count as three times further away for it. A human gets at most one invitation a minute, whichever game it is for.
 - **Pack hunters get angry** (😠) at a human who walks into a place that is full already: four others in a bloom, five at a pigeon shoot, six at keep-up, eight at Coin Magnet. It starts after 2 s, so walking through is fine, and repeats every 8 s. The emoji says "Too crowded here!", and a red line on the human's screen tells which full place it is about.
 - **Lone wolves warn first**, the same way. If the human is still there 3 s after the first warning, they **shoot a stone** at them, together at most one every 6 s. One that carries a blade or a bow shows 😠 and goes to **kill** them instead, although that pays nothing: for up to 20 s, as long as it sees them within 35 m, and holding back while anyone else is in the way. With a shield it only looks angry.
-- **In the safe and the cooperative zones bots attack nobody** (`Zone.botsFight`), and pick no pockets. The slingshot is all that angry lone wolves use there; one that carries another weapon only looks angry. Bots take no revenge there and no contracts to kill or protect. They do fight a duel that a human calls.
+- **In the safe and the cooperative zones fighting pays nothing** (`Sim.fightingPays`): no duel, kill contract or devil's kill brings a coin, so bots leave them alone. An angry lone wolf uses only its slingshot there; one that carries another weapon only looks angry. There are no thief totems either, and bots steal only on the quest of one. Revenge and the law pay everywhere. What would still pay there is killing someone for the crates they bring along: a bot does that, in any zone, only if they bring more than the 55% chance to be caught costs it, when the law takes up to 300 coins, or twice what the crates are worth if that is more (`game/src/sim/trader.ts`).
 
 The anger stops when the human leaves or the place is no longer full, except for one that is out to kill already. Whoever it kills reads as a ghost what for. Someone who was there before the crowd, or whom a drifting bloom reaches, is left in peace. Hermits keep to themselves.
 
@@ -361,7 +363,7 @@ A ghost that was killed, but not by a devil, in a duel, or as a devil by an ange
 
 A duel starts with a ritual instead of a totem: the player keeps still for 3 seconds and is then matched with anyone else looking for a duel. Both fight with the weapon they carry (a sword is lent to one who has none) for 10 minutes, and the winner takes 150 coins from the loser, or all they have.
 
-- **Calling for a duel.** Each time a free bot picks a new goal, it may also call for a duel: lone wolves 10% of the time, pack hunters 5%, hermits and socialites 2%. In Midland and the Frost Canyons these chances are about a third (35%), in the Ashlands half, and in the safe and the cooperative zones bots call for none. It never calls while on a quest, as a ghost, or while it knows of flowers.
+- **Calling for a duel.** Bots never do: what one wins the other loses, so on average a duel only costs time. Only when a human calls for one may a bot answer.
 - **Answering.** While someone has an open call (not friends-only), a free bot answers now and then. Per second that is about 7% for a lone wolf, 4% for a pack hunter and 1.5% for a hermit or socialite. Outside Frozen Hell that is less, by the same shares, and in the safe and the cooperative zones none, but a human who calls gets the full chance in every zone.
 - **Keeping still.** During a ritual the bot stands still and does nothing else. If it spots someone nearby who is out to kill it, it breaks the ritual off and carries on as usual.
 - **Fighting.** In a duel only the opponent counts. A bot fights them like a devil, with whatever it holds, when they are within 60 m and in sight. Otherwise it walks to where it last saw or sensed them, for up to 25 seconds. When that trail is cold, it keeps still for the compass ritual to sense them again, or gathers flowers until its Sixth sense allows the ritual.
@@ -382,7 +384,7 @@ Only where bots fight, and how often differs (`Zone.thieves`): most in Frozen He
 ### Contracts bots make for each other
 
 - **Protecting shops.** Where many devils roam (3 or more devil totems: Frozen Hell), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new contract when one ends, as long as it has the coins. It wants one protector: more would share the same pay, and find it too little.
-- **The law.** When someone who could take revenge comes back without it, a law totem stands there for 3 minutes. A bot that finds one may take it and hunt the killer, as if it were its own revenge: team players who like to fight most (2.4 times closer), hermits least (0.4). Not in the Meadows, where bots attack nobody.
+- **The law.** Who kills someone that may take revenge, or steals without a thief's quest, is wanted for 10 minutes. When someone is, and has coins to pay with, a bot that knows a law totem may take its quest and hunt the nearest outlaw it sees or senses: team players who like to fight most, hermits least. Bots steal only on a thief's quest. Who is wanted hides from or fights who hunts for the law, like a devil.
 - **Rewards on a killer.** A bot that comes back to life without swearing revenge, though it could have (so not after a devil, a duel, or an angel who stopped it), puts 150 coins on its killer now and then, for any number of hunters (peaceful bots 25% of the time, aggressive ones 10%).
 - **Taking a contract.** An armed bot with nothing else on its hands notices a contract within 50 m, and judges the price, also of contracts humans make. Protecting must leave at least 20 coins a minute after what it expects to lose, even with every place taken (protectors share the pay); a kill must pay at least 60. Then it rolls once per contract: team players like to protect, aggressive bots like to kill.
 - **Standing guard.** A protector stays within 16 m, picks flowers that grow there, and fights devils that come within 35 m and anyone who just hit the building.

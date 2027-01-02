@@ -98,6 +98,11 @@ export const ICONS = {
     { d: 'M0 -0.6L3 6.8H-3Z' + circle(0, -2, 2.1) },
     { d: 'M-2.6 -6.2A2.6 1.1 0 1 0 2.6 -6.2A2.6 1.1 0 1 0 -2.6 -6.2Z', line: 1.1 },
   ],
+  // A thief's mask.
+  thief: [
+    { d: 'M-7.6 -3.4C-4.6 -4.8 -2 -4.2 0 -2.8C2 -4.2 4.6 -4.8 7.6 -3.4C7.8 1.2 5.8 4.2 3.2 4.2C1.6 4.2 0.8 2.2 0 2.2C-0.8 2.2 -1.6 4.2 -3.2 4.2C-5.8 4.2 -7.8 1.2 -7.6 -3.4Z' },
+    { d: 'M-5.4 -0.6C-4.2 -1.9 -2.6 -1.6 -1.7 -0.2C-2.8 1.2 -4.6 1 -5.4 -0.6ZM5.4 -0.6C4.2 -1.9 2.6 -1.6 1.7 -0.2C2.8 1.2 4.6 1 5.4 -0.6Z', color: DARK, inner: true },
+  ],
   revive: [
     { d: 'M0 6.6C-9.6 0 -7.4 -5.8 -3.6 -5.8C-1.6 -5.8 -0.5 -4.6 0 -3.4C0.5 -4.6 1.6 -5.8 3.6 -5.8C7.4 -5.8 9.6 0 0 6.6Z' },
     { d: 'M0 -2.4V3M-2.7 0.3H2.7', color: DARK, line: 1.7, inner: true },
@@ -134,7 +139,7 @@ export type IconId = keyof typeof ICONS;
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
   magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', cow: '#f2ece0', wolf: '#8f97a8', bull: '#8a4a34', meat: '#d9503f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
-  devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
+  devil: '#ff3b30', angel: '#ffd54a', thief: '#2fd6a0', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
 };
 /** One of these in a text. */
 export const iconTag = (id: IconId) => iconSvg(ICONS[id], ICON_COLORS[id]);

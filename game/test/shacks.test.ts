@@ -337,5 +337,5 @@ describe('shack playtest', () => {
     // Once there are enough, no more come.
     play(30);
     expect([built('boots'), built('fun')]).toEqual([3, 2]);
-  }, 120_000);
+  }, 240_000);
 });

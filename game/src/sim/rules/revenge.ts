@@ -22,58 +22,81 @@ import type { Player } from './types';
  * devil totems (see TOTEM_COUNTS), and they have no charges: they never run out or move.
  */
 export const REVENGE_SECONDS = 300;
-/** What it takes from the killer, at most: as much as a duel. */
-export const REVENGE_REWARD = 150;
+/** What it takes from the killer, at most, in any zone. Killing must cost more than it can earn: a kill contract pays 150, and about half of the killers are punished. */
+export const REVENGE_REWARD = 300;
+/** Or this many times what the crates were worth that they killed for, if that is more; and as much of what someone stole. Bots get about half of the killers, so below 2 a full wagon would be worth the risk. */
+export const ROBBERY_FINE = 2;
 /** How long the Sixth sense compass to your killer lasts. */
 export const REVENGE_COMPASS_SECONDS = 8;
 
 /**
- * Whoever could have taken revenge but comes back at a revival totem leaves it to others: a law totem stands there for this long
- * (seconds). The first of the living to use it is on the same quest as the avenger would have been, as the police. It is not for
- * the killer, nor for the victim, who had their chance.
+ * Whoever kills someone who may take revenge for it (but for a noble), or steals without the quest of a thief totem, breaks the law. They can be
+ * punished for it for this long (seconds), each crime by itself. At a law totem anyone who broke no law takes a quest to hunt all who did:
+ * killing one takes the fine for their oldest crime out of their pocket, and that one is settled. Who did more has to be killed again.
  */
-export const LAW_TOTEM_SECONDS = 180;
+export const WANTED_SECONDS = 600;
+/** The quest of a law totem lasts this long (seconds). The totem stays where it is, for whoever wants to help. */
+export const LAW_QUEST_SECONDS = 300;
 
 export class RevengeRules extends OnSim {
-  /** The victim came back without revenge: their killer is up for whoever finds this. */
-  placeLawTotem(this: Sim, victim: Player, killer: Player, near: Vec2) {
-    const pos = this.world.findLand(this.rng, near, 2.5, 5);
-    // (Killed again meanwhile: one totem for each victim.)
-    this.dropLawTotems((t) => t.law!.victim === victim.id);
-    this.totems.push({ id: this.nextTotemId++, kind: 'law', pos, readyAt: this.time, charges: 1, law: { foe: killer.id, victim: victim.id, until: this.time + LAW_TOTEM_SECONDS } });
-    this.log('law', `${victim.name} left their revenge on ${killer.name} to the law: a law totem stands where they came back`, 'info', [victim.id, killer.id], pos);
+  /** p broke the law: it can be punished for that from now on. */
+  breakLaw(this: Sim, p: Player, victim: Player, fine: number) {
+    (p.crimes ??= []).push({ fine, until: this.time + WANTED_SECONDS, victim: victim.id });
+    this.log('law', `${p.name} broke the law`, 'bad', [p.id], p.pos);
+    // An outlaw cannot serve the law.
+    if (p.quest?.kind === 'law') this.endQuest(p);
   }
 
-  private dropLawTotems(this: Sim, which: (t: Totem) => boolean) {
-    for (let i = this.totems.length - 1; i >= 0; i--) if (this.totems[i].kind === 'law' && which(this.totems[i])) this.totems.splice(i, 1);
-  }
-
-  /** Law totems go after a while, or when the killer leaves the game. */
+  /** Crimes are forgotten after a while. */
   stepLaw(this: Sim) {
-    this.dropLawTotems((t) => t.law!.until <= this.time || !this.player(t.law!.foe));
+    for (const p of this.players) if (p.crimes?.some((c) => c.until <= this.time)) p.crimes = p.crimes.filter((c) => c.until > this.time);
   }
 
-  /** Whether p can take the law into their hands at this totem. */
-  canEnforce(this: Sim, p: Player, t: Totem): boolean {
-    return !!t.law && !p.ghost && p.id !== t.law.foe && p.id !== t.law.victim;
+  /** Whether p is wanted by the law. */
+  isOutlaw(p: Player): boolean {
+    return !!p.crimes?.length;
   }
 
-  /** Someone takes the quest of a law totem: from now on they are after the killer. */
+  /** What the law takes for killing p now: the fine for their oldest crime, as far as they have it. */
+  fineOn(p: Player): number {
+    return Math.max(0, Math.min(p.coins, p.crimes?.[0]?.fine ?? 0));
+  }
+
+  /** The victim of a crime punished p for it. */
+  settleCrime(p: Player, victim: Player) {
+    const i = p.crimes?.findIndex((c) => c.victim === victim.id) ?? -1;
+    if (i >= 0) p.crimes!.splice(i, 1);
+  }
+
+  /** Those who can be punished now, the closest to p first. */
+  outlaws(this: Sim, p: Player): Player[] {
+    return this.players.filter((q) => q !== p && !q.ghost && this.isOutlaw(q)).sort((a, b) => dist(p.pos, a.pos) - dist(p.pos, b.pos));
+  }
+
+  /** Whether p can take the quest of a law totem: it broke no law itself, and someone else did. */
+  canEnforce(this: Sim, p: Player): boolean {
+    return !p.ghost && !this.isOutlaw(p) && this.players.some((q) => q !== p && this.isOutlaw(q));
+  }
+
+  /** Someone takes the quest of a law totem: from now on they are after all who broke the law. */
   enforce(this: Sim, p: Player, t: Totem) {
-    const killer = this.player(t.law!.foe);
-    if (!killer) return;
     p.pickTarget = null;
     p.pickProgress = 0;
-    const gift = this.goAfter(p, killer, t.law!.victim);
-    this.log('revenge', `${p.name} is after ${killer.name} for killing ${this.player(t.law!.victim)?.name ?? 'someone'}${gift}`, 'bad', [p.id, killer.id], t.pos);
-    this.dropLawTotems((x) => x === t);
+    p.quest = { kind: 'law', until: this.time + LAW_QUEST_SECONDS, count: 0, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
+    const gift = this.giveRevengeWeapon(p);
+    this.log('quest', `${p.name} is out to hunt all who broke the law${gift}`, 'good', [p.id], t.pos);
   }
 
   /** Sends p after a killer, with a first glimpse of where they are, and a weapon if they have none. Returns the log's tail. */
-  goAfter(this: Sim, p: Player, killer: Player, law?: number): string {
+  goAfter(this: Sim, p: Player, killer: Player, robbedOf?: number): string {
     p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
-    if (law !== undefined) p.quest.law = law;
+    if (robbedOf) p.quest.robbedOf = robbedOf;
     return this.giveRevengeWeapon(p);
+  }
+
+  /** What killing a killer takes from them here, at most: more if they killed for crates of this worth. */
+  revengePay(this: Sim, at: Vec2, robbedOf = 0): number {
+    return Math.max(this.payAt(at).revenge, ROBBERY_FINE * robbedOf);
   }
 
   /** Whether a ghost can take revenge: it was killed, and its killer is still in the game. */
@@ -101,15 +124,17 @@ export class RevengeRules extends OnSim {
     return p.quest?.kind === 'revenge' && p.quest.foe !== undefined ? this.player(p.quest.foe) : undefined;
   }
 
-  /** The players on a revenge against p right now: p killed them, or someone whose law totem they took. */
+  /** The players who are after p right now: on a revenge for being killed, or for the law while p is wanted. */
   avengersOn(this: Sim, p: Player): Player[] {
-    return this.players.filter((q) => q.quest?.kind === 'revenge' && q.quest.foe === p.id && !q.ghost);
+    return this.players.filter((q) => q !== p && !q.ghost && ((q.quest?.kind === 'revenge' && q.quest.foe === p.id) || (q.quest?.kind === 'law' && this.isOutlaw(p))));
   }
 
   /** The foes whose compass shows right now: your killer on a revenge, your opponent in a duel, the target of a kill contract. */
-  foeCompasses(this: Sim, p: Player): { foe: Player; kind: 'revenge' | 'duel' | 'devil' | 'mark' }[] {
-    const out: { foe: Player; kind: 'revenge' | 'duel' | 'devil' | 'mark' }[] = [];
+  foeCompasses(this: Sim, p: Player): { foe: Player; kind: 'revenge' | 'law' | 'duel' | 'devil' | 'mark' }[] {
+    const out: { foe: Player; kind: 'revenge' | 'law' | 'duel' | 'devil' | 'mark' }[] = [];
     const killer = (p.quest?.compassUntil ?? 0) > this.time ? this.revengeFoe(p) : undefined;
+    const outlaw = p.quest?.kind === 'law' && (p.quest.compassUntil ?? 0) > this.time ? this.outlaws(p)[0] : undefined;
+    if (outlaw) out.push({ foe: outlaw, kind: 'law' });
     if (killer) out.push({ foe: killer, kind: 'revenge' });
     const opponent = (p.duel?.compassUntil ?? 0) > this.time ? this.duelFoe(p) : undefined;
     if (opponent && opponent !== killer) out.push({ foe: opponent, kind: 'duel' });
@@ -126,12 +151,13 @@ export class RevengeRules extends OnSim {
   }
 
   /**
-   * On a revenge, Sixth sense points to the killer for a while, wherever they are. On a kill contract another player made,
+   * On a revenge, Sixth sense points to the killer for a while, wherever they are, and on a law quest to the nearest outlaw. On a kill contract another player made,
    * to its target (the nearest living one, if there are more).
    */
   senseKiller(this: Sim, p: Player) {
-    const marks = p.quest?.kind === 'revenge' ? [] : this.marksOf(p).filter((q) => !q.ghost);
-    if ((p.quest?.kind !== 'revenge' && !marks.length) || p.senseEnergy < SENSE_COST.revenge) return;
+    const hunts = p.quest?.kind === 'revenge' || p.quest?.kind === 'law';
+    const marks = hunts ? [] : this.marksOf(p).filter((q) => !q.ghost);
+    if ((!hunts && !marks.length) || p.senseEnergy < SENSE_COST.revenge) return;
     p.senseEnergy -= SENSE_COST.revenge;
     if (marks.length) {
       p.markSense = { id: marks.reduce((a, b) => (dist(p.pos, b.pos) < dist(p.pos, a.pos) ? b : a)).id, until: this.time + REVENGE_COMPASS_SECONDS };

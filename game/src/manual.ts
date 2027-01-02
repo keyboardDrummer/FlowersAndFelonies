@@ -154,7 +154,7 @@ import {
   GOLF_PAY,
   JUMP_HEIGHT,
   KILL_LOOT,
-  LAW_TOTEM_SECONDS,
+  LAW_QUEST_SECONDS,
   MAX_KILL_LOOT,
   MAX_STREAK_MULTIPLIER,
   NEAR_MISS,
@@ -168,6 +168,7 @@ import {
   REVENGE_REWARD,
   REVENGE_SECONDS,
   REVIVE_SAFE_SECONDS,
+  ROBBERY_FINE,
   SKY_SECONDS,
   SLING_DRAW,
   SNEAK_SPEED,
@@ -197,7 +198,9 @@ import {
   SURVIVAL_SECONDS,
   SURVIVAL_TAX_RANGE,
   SWORD_WINDUP,
+  THIEF_QUEST_SECONDS,
   VOLLEY_WINDOW,
+  WANTED_SECONDS,
 } from './sim/sim';
 import {
   friendSenseDuration,
@@ -469,7 +472,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('magnet')}Coin Magnet: where the magnet lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${iconTag('golf')}Golf: the start, where you get a ball (faded once you can no longer join), with a line to the finish ${iconTag('golfFlag')}, and your own ball (a white dot)</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
-        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
+        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('thief')}Thief totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
         <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
         <li>${iconTag('storm')}Storms, as big as the ground under them, with an arrow for where they are heading</li>
         <li>${iconTag('contract')}Contract to take</li>
@@ -509,7 +512,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. More danger pays more; whether you play together or against each other makes no difference. What is stolen or won from others is always theirs: no new coins.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
-      In the safe and the cooperative zones only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
+      In the safe and the cooperative zones a duel, a kill contract or a devil's kill brings <b>no coins</b>, so AI players do not bother. But revenge and the <a href="#law">law</a> pay everywhere.</p>
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${PAY_ZONES.map((z) => `${z.reviveDistance} m (${RISK_NAMES[z.risk].toLowerCase()})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
@@ -859,7 +862,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>You get a glimpse of where your killer is at the start; after that, <kbd>Q</kbd> (${SENSE_COST.revenge}) shows a compass to them
         for ${REVENGE_COMPASS_SECONDS} s.</li>
-        <li>Killing your killer takes up to <b>${REVENGE_REWARD}</b> coins from them. Nobody else counts.</li>
+        <li>Killing your killer takes up to <b>${REVENGE_REWARD}</b> coins from them, or ${ROBBERY_FINE} times what your crates were worth if they robbed you of more than that. Nobody else counts.</li>
         <li>There is <b>no revenge on a devil</b>: killing players is what their quest is about. (You can still offer a reward for one, see <i>Contracts</i>.)</li>
         <li>A devil gets <b>no revenge on the angel</b> who killed it: stopping devils is what an angel's quest is about.</li>
         <li>Your killer is warned the moment you swear it, and sees how long your revenge has left, but not where you are.</li>
@@ -867,12 +870,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>The chance is gone once you come back to life at a revival totem, or your killer leaves the game.</li>
         <li>Avengers wear a red headband.</li>
       </ul>
-      <h4 id="law" data-at="law">${iconTag('law')}The law: revenge for someone else</h4>
-      <p>Could you take revenge, but do you come back at a revival totem? Then a <b>law totem</b> appears there, a blue pillar with a constable's helmet, for ${LAW_TOTEM_SECONDS / 60} minutes. Everyone alive can see it.</p>
+      <h4 id="law" data-at="law">${iconTag('law')}The law: hunt who broke it</h4>
+      <p>You break the law when you <b>kill</b> someone who may take revenge for it, and when you <b>steal</b> without a thief's quest. Then you are <b>wanted</b> for ${WANTED_SECONDS / 60} minutes.
+      Duels, devil quests, hunting nobles, revenge and killing for the law are no crimes.</p>
       <ul>
-        <li>The first to press <kbd>E</kbd> there gets your revenge quest: ${REVENGE_SECONDS / 60} minutes to kill your killer, for up to <b>${REVENGE_REWARD}</b> of their coins. It works like a revenge, a weapon for the empty-handed included.</li>
-        <li>You cannot take it yourself, and neither can your killer.</li>
-        <li>The killer is warned who is after them, and cannot take revenge for that kill.</li>
+        <li>Press <kbd>E</kbd> at a <b>law totem</b>, a blue pillar with a constable's helmet, and for ${LAW_QUEST_SECONDS / 60} minutes you hunt everyone who is wanted. If you have no weapon you are given one. There are law totems in every zone, they never move, and as many as like can take the quest.</li>
+        <li>Killing someone who is wanted takes their <b>fine</b> from them: for a killing up to ${REVENGE_REWARD} coins, for stealing ${ROBBERY_FINE} times what was stolen, and for robbing crates ${ROBBERY_FINE} times what those were worth, if that is more.</li>
+        <li><b>Every crime counts by itself</b>: each time you are killed for the law, one is settled. Who broke the law three times has to be killed three times, or wait until each is ${WANTED_SECONDS / 60} minutes old.</li>
+        <li>On a law quest you see who is wanted on their name tag, and <kbd>Q</kbd> (${SENSE_COST.revenge}) shows the way to the nearest for ${REVENGE_COMPASS_SECONDS} s.</li>
+        <li>Who is wanted cannot take a law quest, and breaking the law ends yours. You cannot take revenge on someone who killed you for the law.</li>
+        <li>If your victim takes revenge, that settles what you did to them.</li>
       </ul>
       <h4>Sneaking: hide from devils</h4>
       <p>Press <kbd>C</kbd> to sneak, and you are only seen by whoever keeps looking right at you. See <i>Sneaking</i>.</p>
@@ -978,17 +985,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Devils remember where they last saw or heard you and come looking. They stop and stare at the bushes and trees
         around that spot, starting in the direction you were going.</li>
       </ul>
-      <h4 data-at="pockets">Picking pockets</h4>
+      <h4 data-at="pockets">${iconTag('thief')}Picking pockets: the thief's quest</h4>
+      <p>Stealing is <b>against the <a href="#law">law</a></b>, unless you are on a thief's quest. Press <kbd>E</kbd> at a <b>thief totem</b>, a pillar with a mask and a bag of coins, and for ${THIEF_QUEST_SECONDS / 60} minutes it is allowed. There are none in the safe and the cooperative zones. Thieves look like anyone else.</p>
       <ul>
         <li>Sneak up right behind someone who does not see you, and <b>hold <kbd>E</kbd></b> for ${STEAL_SECONDS} s. You take ${pct(STEAL_SHARE)} of their coins:
         at least ${STEAL_MIN} and at most ${STEAL_MAX}, if they have it.</li>
-        <li>You may move along with them. It fails if they turn around or spot you, if you let go, or if they get away from you.
+        <li>You may move along with them. It fails if they notice you, if you let go, or if they get away from you.
         Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
         <li>For the last ${STEAL_ALERT_SECONDS} s they are <b>warned</b> that someone is at their pockets. If they turn around in time, you get nothing, and they see you for ${STEAL_CAUGHT_SECONDS} s, even while you sneak.
         So pick someone who is away, or busy in a menu. And when <i>you</i> get that warning: turn around at once!</li>
         <li>If it works, they notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
+        <li>Does someone <b>carry a crate</b>, or drive a <b>wagon</b> with some? Then you steal a crate instead of coins. Stand at the wagon, out of sight of its driver. While it drives it is too fast for a sneaker.</li>
         <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s.</li>
-        <li><b>Bots steal too</b>: never in the safe and the cooperative zones, now and then in the mixed ones, and most in Frozen Hell. Someone sneaking up behind you? Turn around.</li>
+        <li><b>Bots take that quest too</b>. Someone sneaking up behind you? Turn around.</li>
         <li>In the dangerous zones a thief takes twice as much.</li>
       </ul>
     `,
@@ -1046,9 +1055,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Take a crate with <kbd>E</kbd>: they are for everyone. Each is <b>for one town</b>: walk onto its square, and the crate is sold. The line at the top tells which town, and which way it is. If that town is gone, any other buys it.</li>
         <li>The owners of the hovels that made it share ${pct(CRATE_MAKERS)} of its price, on top of what you get.</li>
         <li>It takes <b>both hands</b>, and it is heavy: you cannot sprint, skate, fight, fly a kite or ride with it. A <b>road</b> does help. <kbd>E</kbd> puts it down. To bring more than one, you need a <b>wagon</b>.</li>
-        <li><b>Anyone can rob you.</b> A stone that stuns you, or a blow that kills you, makes you drop it, and so does a skeleton that catches you. Then it is there for whoever takes it first, and whoever brings it to a town is paid, not you. So bring a friend with a weapon.</li>
+        <li><b>Anyone can rob you.</b> They can <b>kill</b> you for it, or <b>steal</b> it from behind (see <i>Picking pockets</i>); a stone that stuns you does not make you drop it. But then you, or anyone for the <a href="#law">law</a>, can come after them. The crate is there for whoever takes it first, and whoever brings it to a town is paid, not you. So bring a friend with a weapon.</li>
         <li>A crate on the ground is gone after ${CRATE_LIES} s. When a town square comes down, its crates lie there for the taking.</li>
-        <li>AI players trade too, the peaceful ones most. The aggressive ones rob and kill for a crate; in the safe and the cooperative zones they leave you alone.</li>
+        <li>AI players trade too, the peaceful ones most. The aggressive ones rob and kill for a crate, if what it brings is worth more to them than what the <a href="#law">law</a> may take.</li>
       </ul>
       <h4 id="wagon" data-at="wagon">The wagon</h4>
       <ul>
@@ -1057,7 +1066,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Selling</b>: drive onto the square of a town, and all crates that are for it are sold at once. The others stay on the wagon, so one trip can serve several towns. The driver is paid.</li>
         <li><b>The driver cannot fight</b>, but one more person can sit next to them, and they can. A stone does not make you lose the crates on a wagon. But when you die, or get off, <b>anyone can take the crates, or drive off with it all</b>.</li>
         <li>It falls apart ${BIKE_SECONDS / 60} minutes after it was bought. What is on it then lies on the ground, for anyone to take.</li>
-        <li>AI players drive wagons too, when several crates wait and there are too few wagons for the towns. They leave theirs when a devil comes. Except in the safe and the cooperative zones, bandits rob wagons.</li>
+        <li>AI players drive wagons too, when several crates wait and there are too few wagons for the towns. They leave theirs when a devil comes. Bandits rob wagons too, but the <a href="#law">law</a> then takes ${ROBBERY_FINE} times what the load was worth, if the robber has it. So it is mostly the poor who try.</li>
       </ul>
       <h4 id="war">Packs of devils</h4>
       <p>A devil totem takes a group. In <b>Frozen Hell</b> villages are where the people and the shops are, so that is where packs go.</p>

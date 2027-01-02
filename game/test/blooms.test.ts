@@ -19,7 +19,7 @@ function perPlayer(players: number): number {
   let picked = 0;
   for (const seed of seeds) {
     const none = { mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: [] };
-    const sim = new Sim(new World(seed), seed, { blooms: 1, ...none, totems: { devil: 0, angel: 0, survival: 0, judge: 0, revive: 1 } });
+    const sim = new Sim(new World(seed), seed, { blooms: 1, ...none, totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0, revive: 1 } });
     const ai = new AIDirector(sim, seed);
     for (let i = 0; i < players; i++) {
       const pos = onMap(add(sim.blooms[0].from, v(i % 4, Math.floor(i / 4))));
