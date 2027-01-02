@@ -81,7 +81,7 @@ export interface Totem {
   /** A challenge totem: until when the games around it are harder (see ../challenge.ts). */
   challengeUntil?: number;
   /** A law totem: the killer it is after, who they killed (player ids), and when it goes (see revenge.ts). */
-  law?: { foe: number; victim: number; until: number };
+  law?: { foe: number; victim: number; until: number; robbedOf?: number };
 }
 /**
  * The totems someone has found: seen with their own eyes or reached with the finding
@@ -286,7 +286,7 @@ export class TotemRules extends OnSim {
       this.revive(p, t);
       if (killer) {
         // Revenge: back to life, with a quest on the killer and a first glimpse of where they are.
-        const gift = this.goAfter(p, killer);
+        const gift = this.goAfter(p, killer, p.robbedOf);
         this.log('revenge', `${p.name} swore revenge on ${killer.name} at a judge totem${gift}`, 'bad', [p.id, killer.id], t.pos);
         // No charges: the judge stays where it is, for the next ghost.
       } else {

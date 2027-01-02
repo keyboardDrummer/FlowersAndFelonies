@@ -24,6 +24,8 @@ import type { Player } from './types';
 export const REVENGE_SECONDS = 300;
 /** What it takes from the killer, at most: as much as a duel. */
 export const REVENGE_REWARD = 150;
+/** Or this many times what the crates were worth that they killed for, if that is more. Bots get about half of the killers, so below 2 a full wagon would be worth the risk. */
+export const ROBBERY_FINE = 2;
 /** How long the Sixth sense compass to your killer lasts. */
 export const REVENGE_COMPASS_SECONDS = 8;
 
@@ -40,7 +42,7 @@ export class RevengeRules extends OnSim {
     const pos = this.world.findLand(this.rng, near, 2.5, 5);
     // (Killed again meanwhile: one totem for each victim.)
     this.dropLawTotems((t) => t.law!.victim === victim.id);
-    this.totems.push({ id: this.nextTotemId++, kind: 'law', pos, readyAt: this.time, charges: 1, law: { foe: killer.id, victim: victim.id, until: this.time + LAW_TOTEM_SECONDS } });
+    this.totems.push({ id: this.nextTotemId++, kind: 'law', pos, readyAt: this.time, charges: 1, law: { foe: killer.id, victim: victim.id, until: this.time + LAW_TOTEM_SECONDS, ...(victim.robbedOf ? { robbedOf: victim.robbedOf } : {}) } });
     this.log('law', `${victim.name} left their revenge on ${killer.name} to the law: a law totem stands where they came back`, 'info', [victim.id, killer.id], pos);
   }
 
@@ -64,16 +66,22 @@ export class RevengeRules extends OnSim {
     if (!killer) return;
     p.pickTarget = null;
     p.pickProgress = 0;
-    const gift = this.goAfter(p, killer, t.law!.victim);
+    const gift = this.goAfter(p, killer, t.law!.robbedOf, t.law!.victim);
     this.log('revenge', `${p.name} is after ${killer.name} for killing ${this.player(t.law!.victim)?.name ?? 'someone'}${gift}`, 'bad', [p.id, killer.id], t.pos);
     this.dropLawTotems((x) => x === t);
   }
 
   /** Sends p after a killer, with a first glimpse of where they are, and a weapon if they have none. Returns the log's tail. */
-  goAfter(this: Sim, p: Player, killer: Player, law?: number): string {
+  goAfter(this: Sim, p: Player, killer: Player, robbedOf?: number, law?: number): string {
     p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
+    if (robbedOf) p.quest.robbedOf = robbedOf;
     if (law !== undefined) p.quest.law = law;
     return this.giveRevengeWeapon(p);
+  }
+
+  /** What killing a killer takes from them here, at most: more if they killed for crates of this worth. */
+  revengePay(this: Sim, at: Vec2, robbedOf = 0): number {
+    return Math.max(this.payAt(at).revenge, ROBBERY_FINE * robbedOf);
   }
 
   /** Whether a ghost can take revenge: it was killed, and its killer is still in the game. */

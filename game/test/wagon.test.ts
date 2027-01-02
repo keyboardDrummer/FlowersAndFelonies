@@ -17,7 +17,10 @@ import {
   emptyInput,
   Player,
   PlayerInput,
+  REVENGE_REWARD,
+  ROBBERY_FINE,
   Sim,
+  Totem,
 } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { WAGON_CRATES, WAGON_PRICE } from '../src/sim/wagon';
@@ -243,8 +246,8 @@ describe('the wagon', () => {
     expect(mirror.cargoOf(me)).toEqual(sim.cargoOf(ann));
   });
 
-  it('is robbed by bandits, also in the Meadows: a load is worth more than the law takes', () => {
-    for (const zone of ['average', 'start']) {
+  it('is robbed by bandits in any zone, but not by those who can pay what the law takes for it', () => {
+    for (const [zone, coins] of [['average', 0], ['start', 0], ['average', 2000], ['start', 2000]] as const) {
       const { sim, ann, bea, home, away } = setup(zone);
       sim.removePlayer(bea.id);
       load(sim, ann, home, away, 4);
@@ -255,13 +258,15 @@ describe('the wagon', () => {
         ai.add(p, { ...BOT_TYPES['lone wolf'], reaction: 0.2, reflex: 0.2 } as never);
         p.carried = p.item = 'sword';
         p.carriedUntil = Infinity;
+        p.coins = coins;
       }
       for (let t = 0; t < 25 && !ann.ghost; t += DT) {
         ann.input = emptyInput();
         ai.update(DT);
         sim.step(DT);
       }
-      expect(ann.ghost).toBe(true);
+      expect(ann.ghost).toBe(!coins);
+      if (coins) continue;
       let taken = false;
       for (let t = 0; t < 20 && !taken; t += DT) {
         ai.update(DT);
@@ -269,6 +274,32 @@ describe('the wagon', () => {
         taken = sim.crates.some((c) => c.carrier !== null);
       }
       expect(taken).toBe(true);
+    }
+  });
+
+  it('costs who robs it twice what the load was worth, when its driver takes revenge or the law does', () => {
+    for (const law of [false, true]) {
+      const { sim, ann, bea, home, away } = setup();
+      const cy = sim.addPlayer({ name: 'Cy', color: 0, skills, isHuman: true });
+      load(sim, ann, home, away, 4);
+      getOn(sim, ann);
+      const worth = sim.cargoWorth(ann);
+      expect(ROBBERY_FINE * worth).toBeGreaterThan(REVENGE_REWARD);
+      bea.coins = 5000;
+      ann.coins = cy.coins = 0;
+      sim.kill(ann, bea, 'sword', 'sword');
+      const t: Totem = { id: 9999, kind: law ? 'revive' : 'judge', pos: { ...ann.pos }, readyAt: 0, charges: 1 };
+      sim.totems.push(t);
+      sim.useTotem(ann, t);
+      if (law) sim.useTotem(cy, sim.totems.find((x) => x.kind === 'law')!);
+      const hunter = law ? cy : ann;
+      expect(hunter.quest?.kind).toBe('revenge');
+      sim.kill(bea, hunter, 'sword', 'sword');
+      expect([hunter.coins, bea.coins]).toEqual([ROBBERY_FINE * worth, 5000 - ROBBERY_FINE * worth]);
+      // Killed without a load the next time, it is the usual again.
+      bea.ghost = ann.ghost = false;
+      sim.kill(ann, bea, 'sword', 'sword');
+      expect(ann.robbedOf).toBe(0);
     }
   });
 

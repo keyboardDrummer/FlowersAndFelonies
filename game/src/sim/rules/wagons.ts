@@ -39,6 +39,11 @@ export class WagonRules extends OnSim {
     return b ? this.cratesOn(b) : [];
   }
 
+  /** What the crates that p brings along would pay, each in the town that pays most for it. */
+  cargoWorth(this: Sim, p: Player): number {
+    return this.cargoOf(p).reduce((sum, c) => sum + Math.max(0, ...this.crateBuyers(c).map((t) => this.cratePay(c, t.pos))), 0);
+  }
+
   /** Whether someone else can not get at this crate: it is carried, or on a wagon with someone on the bench (or getting on it). */
   crateHeld(this: Sim, c: Crate): boolean {
     return c.carrier !== null || (c.wagon !== null && this.players.some((p) => p.ride?.vehicle === c.wagon));

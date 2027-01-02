@@ -755,7 +755,7 @@ export class Hud {
       const left = totem.charges ?? 1;
       prompt = `<kbd>E</kbd>: come back to life <small>(${left} left)</small>`;
     } else if (totem?.kind === 'judge')
-      prompt = `<kbd>E</kbd>: come back for <b class="devil">revenge</b> on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}, up to ${this.here.revenge} coins`;
+      prompt = `<kbd>E</kbd>: come back for <b class="devil">revenge</b> on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}, up to ${sim.revengePay(me.pos, me.robbedOf)} coins`;
     else if (totem?.kind === 'devil') {
       const others = sim.packWaiting(totem).filter((q) => q !== me);
       const names = others.length > 2 ? `${others.length} others` : others.map((q) => escapeHtml(q.name)).join(' and ');
@@ -770,7 +770,7 @@ export class Hud {
         ? `<b>Nobility</b> in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · finish your quest first to join`
         : `<b>Nobility</b> in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay in the ring to join`;
     else if (totem?.kind === 'law')
-      prompt = `<kbd>E</kbd>: <b class="law">hunt ${escapeHtml(sim.player(totem.law!.foe)?.name ?? '')}</b> for the law, up to ${this.here.revenge} coins${me.carried === 'shield' ? ' · <span class="warn">a shield does not kill</span>' : ''}`;
+      prompt = `<kbd>E</kbd>: <b class="law">hunt ${escapeHtml(sim.player(totem.law!.foe)?.name ?? '')}</b> for the law, up to ${sim.revengePay(me.pos, totem.law!.robbedOf)} coins${me.carried === 'shield' ? ' · <span class="warn">a shield does not kill</span>' : ''}`;
     else if (nearQuestTotem?.law && !me.quest && !me.ghost)
       prompt = nearQuestTotem.law.foe === me.id ? '<b class="law">Law totem</b>: whoever takes it hunts you' : '<b class="law">Law totem</b>: someone else can hunt your killer';
     else if (totem?.kind === 'thief')

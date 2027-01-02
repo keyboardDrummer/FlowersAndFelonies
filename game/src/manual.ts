@@ -172,6 +172,7 @@ import {
   QUEST_TOTEM_RESPAWN,
   REVENGE_COMPASS_SECONDS,
   REVENGE_REWARD,
+  ROBBERY_FINE,
   REVENGE_SECONDS,
   REVIVE_SAFE_SECONDS,
   SKY_SECONDS,
@@ -875,7 +876,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>You get a glimpse of where your killer is at the start; after that, <kbd>Q</kbd> (${SENSE_COST.revenge}) shows a compass to them
         for ${REVENGE_COMPASS_SECONDS} s.</li>
-        <li>Killing your killer takes up to <b>${REVENGE_REWARD}</b> coins from them. Nobody else counts.</li>
+        <li>Killing your killer takes up to <b>${REVENGE_REWARD}</b> coins from them, or ${ROBBERY_FINE} times what your crates were worth if they robbed you of more than that. Nobody else counts.</li>
         <li>There is <b>no revenge on a devil</b>: killing players is what their quest is about. (You can still offer a reward for one, see <i>Contracts</i>.)</li>
         <li>A devil gets <b>no revenge on the angel</b> who killed it: stopping devils is what an angel's quest is about.</li>
         <li>Your killer is warned the moment you swear it, and sees how long your revenge has left, but not where you are.</li>
@@ -1074,7 +1075,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Selling</b>: drive onto the square of a town, and all crates that are for it are sold at once. The others stay on the wagon, so one trip can serve several towns. The driver is paid.</li>
         <li><b>The driver cannot fight</b>, but one more person can sit next to them, and they can. A stone does not make you lose the crates on a wagon. But when you die, or get off, <b>anyone can take the crates, or drive off with it all</b>.</li>
         <li>It falls apart ${BIKE_SECONDS / 60} minutes after it was bought. What is on it then lies on the ground, for anyone to take.</li>
-        <li>AI players drive wagons too, when several crates wait and there are too few wagons for the towns. They leave theirs when a devil comes. Bandits rob wagons: a full one is worth the risk.</li>
+        <li>AI players drive wagons too, when several crates wait and there are too few wagons for the towns. They leave theirs when a devil comes. Bandits rob wagons too, but the <a href="#law">law</a> then takes ${ROBBERY_FINE} times what the load was worth, if the robber has it. So it is mostly the poor who try.</li>
       </ul>
       <h4 id="war">Packs of devils</h4>
       <p>A devil totem takes a group. In <b>Frozen Hell</b> villages are where the people and the shops are, so that is where packs go.</p>

@@ -149,6 +149,8 @@ export interface Quest {
   foe?: number;
   /** A revenge someone else left, taken at a law totem: whose killing it is for (player id). */
   law?: number;
+  /** What the crates were worth that the killer killed for, if any. */
+  robbedOf?: number;
   /** During a revenge: the compass to the killer shows until this time. */
   compassUntil?: number;
 }
@@ -230,6 +232,8 @@ export interface Player {
   ghost: boolean;
   /** A ghost's killer (player id), on whom it can take revenge at a judge totem. Null: no revenge to take. */
   revengeOn: number | null;
+  /** What the crates were worth that they were last killed for: that raises what revenge and the law take (see revenge.ts). */
+  robbedOf?: number;
   /** Whoever killed them last (player id), also once they are back: they can put a reward on them from anywhere. */
   killedBy: number | null;
   /** In a zone at war: the village they belong to, by name, if any (see war.ts). */

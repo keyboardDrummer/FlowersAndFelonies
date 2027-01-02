@@ -138,7 +138,7 @@ function questLine(sim: Sim, me: Player): StatusLine {
       'quests',
       law ? 'law' : 'revenge',
       `${law ? `<b class="law">The law</b>: hunt ${name}` : `<b class="devil">Revenge</b> on ${name}`} ${left}`,
-      cannotKill ?? `kill them for up to ${sim.payAt(me.pos).revenge} coins`,
+      cannotKill ?? `kill them for up to ${sim.revengePay(me.pos, q.robbedOf)} coins`,
       '<kbd>Q</kbd> shows the way',
     );
   }

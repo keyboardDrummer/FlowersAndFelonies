@@ -507,6 +507,9 @@ export class CombatRules extends OnSim {
     if (ship) this.comeDown(q, ship);
     const foe = this.duelFoe(q);
     const duelWin = !!foe && by === foe;
+    // (Before anything makes them lose it.)
+    const cargo = by ? this.cargoWorth(q) : 0;
+    const fine = by?.quest?.robbedOf;
     // What the victim was doing counts, so read it before the death clears it.
     const wasDevil = q.quest?.kind === 'devil';
     // (Of its own pack: that is no part of the quest.)
@@ -549,6 +552,7 @@ export class CombatRules extends OnSim {
     // The victim may take revenge as a ghost; not for a duel it agreed to, not for a revenge kill, not on a devil,
     // and not as a devil on the angel who stopped it.
     q.revengeOn = by && !duelWin && !revenged && !byDevil && !angel ? by.id : null;
+    if (cargo || q.robbedOf) q.robbedOf = cargo;
     let bonus = '';
     if (by) {
       by.stats.kills++;
@@ -556,7 +560,7 @@ export class CombatRules extends OnSim {
       // It all comes out of the victim's pocket: killing makes no new coins, or friends could kill each other for them.
       // What it takes depends on where the victim falls.
       const here = this.payAt(q.pos);
-      bonus = this.rob(q, by, (revenged ? here.revenge : byDevil ? this.killLoot(q) : angel ? here.devil : 0) + bounty);
+      bonus = this.rob(q, by, (revenged ? this.revengePay(q.pos, fine) : byDevil ? this.killLoot(q) : angel ? here.devil : 0) + bounty);
     }
     const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : how === 'wolf' ? 'killed' : 'struck';
     this.log(

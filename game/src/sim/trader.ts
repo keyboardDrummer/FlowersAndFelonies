@@ -84,8 +84,8 @@ export class Trader {
   /** Whether what q brings along is worth killing them for: whoever comes after it for that takes up to this much of its coins, those for the crates included. */
   private worthRobbing(q: Player): boolean {
     const { sim, me } = this;
-    const gain = sim.cargoOf(q).reduce((sum, c) => sum + Math.max(0, ...sim.crateBuyers(c).map((t) => sim.cratePay(c, t.pos))), 0);
-    return gain > LAW_RISK * Math.min(Math.max(0, me.coins) + gain, sim.payAt(q.pos).revenge);
+    const gain = sim.cargoWorth(q);
+    return gain > LAW_RISK * Math.min(Math.max(0, me.coins) + gain, sim.revengePay(q.pos, gain));
   }
 
   /** Whom it is out to rob. */
