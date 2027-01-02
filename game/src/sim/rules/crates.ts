@@ -198,7 +198,8 @@ export class CrateRules extends OnSim {
           // (They left the game: see removePlayer. This is only for when something went wrong.)
           c.carrier = null;
           c.until = this.time + CRATE_LIES;
-        } else if (p.ghost || p.bones || p.ride || p.crown || this.isStunned(p)) this.dropCrate(p, !p.ride && !p.crown);
+          // (A stone does not make them drop it: to rob someone, you have to kill them.)
+        } else if (p.ghost || p.bones || p.ride || p.crown) this.dropCrate(p, !p.ride && !p.crown);
         else {
           const town = towns.some((t) => dist(p.pos, t.pos) <= CRATE_DOOR) ? this.crateBuyers(c).find((t) => dist(p.pos, t.pos) <= CRATE_DOOR) : undefined;
           if (town) this.sellCrate(p, c, town);

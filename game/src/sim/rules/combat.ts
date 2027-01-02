@@ -569,7 +569,8 @@ export class CombatRules extends OnSim {
       weapon,
     );
     if (by && revenged) by.quest = null;
-    if (by) this.payMarks(by, q);
+    // (Where fighting pays nothing, a contract on someone stays open.)
+    if (by && this.fightingPays(q.pos)) this.payMarks(by, q);
     this.failProtection((o) => o.kind === 'protect' && o.target === q.id, by, q.pos);
     if (group !== undefined) {
       const left = this.survivors(group).length;

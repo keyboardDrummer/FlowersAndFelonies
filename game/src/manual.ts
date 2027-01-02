@@ -516,7 +516,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. More danger pays more; whether you play together or against each other makes no difference. What is stolen or won from others is always theirs: no new coins.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
-      In the safe and the cooperative zones only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
+      In the safe and the cooperative zones a duel, a kill contract or a devil's kill brings <b>no coins</b>, so AI players do not bother. But revenge and the <a href="#law">law</a> pay everywhere.</p>
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${PAY_ZONES.map((z) => `${z.reviveDistance} m (${RISK_NAMES[z.risk].toLowerCase()})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
@@ -1063,9 +1063,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Take a crate with <kbd>E</kbd>: they are for everyone. Each is <b>for one town</b>: walk onto its square, and the crate is sold. The line at the top tells which town, and which way it is. If that town is gone, any other buys it.</li>
         <li>The owners of the hovels that made it share ${pct(CRATE_MAKERS)} of its price, on top of what you get.</li>
         <li>It takes <b>both hands</b>, and it is heavy: you cannot sprint, skate, fight, fly a kite or ride with it. A <b>road</b> does help. <kbd>E</kbd> puts it down. To bring more than one, you need a <b>wagon</b>.</li>
-        <li><b>Anyone can rob you.</b> A stone that stuns you, or a blow that kills you, makes you drop it, and so does a skeleton that catches you. Then it is there for whoever takes it first, and whoever brings it to a town is paid, not you. So bring a friend with a weapon.</li>
+        <li><b>Anyone can rob you.</b> They have to <b>kill</b> you for it: a stone that stuns you does not make you drop it (a skeleton that catches you does). But then you, or anyone for the <a href="#law">law</a>, can come after them. The crate is there for whoever takes it first, and whoever brings it to a town is paid, not you. So bring a friend with a weapon.</li>
         <li>A crate on the ground is gone after ${CRATE_LIES} s. When a town square comes down, its crates lie there for the taking.</li>
-        <li>AI players trade too, the peaceful ones most. The aggressive ones rob and kill for a crate; in the safe and the cooperative zones they leave you alone.</li>
+        <li>AI players trade too, the peaceful ones most. The aggressive ones rob and kill for a crate, if what it brings is worth more to them than what the <a href="#law">law</a> may take.</li>
       </ul>
       <h4 id="wagon" data-at="wagon">The wagon</h4>
       <ul>
@@ -1074,7 +1074,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Selling</b>: drive onto the square of a town, and all crates that are for it are sold at once. The others stay on the wagon, so one trip can serve several towns. The driver is paid.</li>
         <li><b>The driver cannot fight</b>, but one more person can sit next to them, and they can. A stone does not make you lose the crates on a wagon. But when you die, or get off, <b>anyone can take the crates, or drive off with it all</b>.</li>
         <li>It falls apart ${BIKE_SECONDS / 60} minutes after it was bought. What is on it then lies on the ground, for anyone to take.</li>
-        <li>AI players drive wagons too, when several crates wait and there are too few wagons for the towns. They leave theirs when a devil comes. Except in the safe and the cooperative zones, bandits rob wagons.</li>
+        <li>AI players drive wagons too, when several crates wait and there are too few wagons for the towns. They leave theirs when a devil comes. Bandits rob wagons: a full one is worth the risk.</li>
       </ul>
       <h4 id="war">Packs of devils</h4>
       <p>A devil totem takes a group. In <b>Frozen Hell</b> villages are where the people and the shops are, so that is where packs go.</p>

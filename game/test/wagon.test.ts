@@ -243,7 +243,7 @@ describe('the wagon', () => {
     expect(mirror.cargoOf(me)).toEqual(sim.cargoOf(ann));
   });
 
-  it('is robbed by bandits where bots fight, but not in the Meadows', () => {
+  it('is robbed by bandits, also in the Meadows: a load is worth more than the law takes', () => {
     for (const zone of ['average', 'start']) {
       const { sim, ann, bea, home, away } = setup(zone);
       sim.removePlayer(bea.id);
@@ -261,17 +261,14 @@ describe('the wagon', () => {
         ai.update(DT);
         sim.step(DT);
       }
-      expect(ann.ghost).toBe(zone === 'average');
-      if (zone === 'start') expect(sim.cargoOf(ann)).toHaveLength(4);
-      else {
-        let taken = false;
-        for (let t = 0; t < 20 && !taken; t += DT) {
-          ai.update(DT);
-          sim.step(DT);
-          taken = sim.crates.some((c) => c.carrier !== null);
-        }
-        expect(taken).toBe(true);
+      expect(ann.ghost).toBe(true);
+      let taken = false;
+      for (let t = 0; t < 20 && !taken; t += DT) {
+        ai.update(DT);
+        sim.step(DT);
+        taken = sim.crates.some((c) => c.carrier !== null);
       }
+      expect(taken).toBe(true);
     }
   });
 

@@ -22,7 +22,7 @@ describe('the nine zones', () => {
       const sim = new Sim(new World(5, undefined, z), 6);
       expect([sim.storms.length, sim.crowns.length, sim.curses.length]).toEqual([0, 0, 0]);
       expect(sim.totems.filter((t) => ['devil', 'angel', 'thief', 'survival'].includes(t.kind))).toEqual([]);
-      expect([z.botsFight, z.duelWish, !!z.war]).toEqual([false, 0, false]);
+      expect([z.multiplier.competitiveDangerous, !!z.war]).toEqual([0, false]);
     }
     for (const z of ZONES.filter((x) => x.risk !== 'safe')) expect(z.storms?.length).toBeGreaterThan(0);
   });
@@ -31,7 +31,7 @@ describe('the nine zones', () => {
     for (const z of ZONES) {
       const { ballFields = 0, herds = 0, droves = 0, bulls = 0, wolves = 0, golf = 0, mushrooms = 0, crowns = 0 } = z.games;
       const [together, against] = [ballFields + herds + droves + bulls + Math.sign(wolves), golf + mushrooms + crowns + (z.totems.devil ?? 0) + (z.totems.survival ?? 0)];
-      if (z.play === 'cooperative') expect([together > 0, against, z.botsFight]).toEqual([true, 0, false]);
+      if (z.play === 'cooperative') expect([together > 0, against, z.multiplier.competitiveDangerous]).toEqual([true, 0, 0]);
       if (z.play === 'competitive') expect([together, against > 0]).toEqual([0, true]);
       if (z.play === 'mixed') expect([together > 0, against > 0]).toEqual([true, true]);
     }
@@ -52,6 +52,8 @@ describe('the nine zones', () => {
   });
 
   it('pay by how dangerous they are, whoever you play with or against', () => {
-    for (const risk of RISKS) expect(new Set(ZONES.filter((z) => z.risk === risk).map((z) => JSON.stringify([z.multiplier, z.reviveDistance]))).size).toBe(1);
+    // (But for fights, which pay nothing where it is safe or people play together.)
+    for (const risk of RISKS) expect(new Set(ZONES.filter((z) => z.risk === risk).map((z) => JSON.stringify([{ ...z.multiplier, competitiveDangerous: 0 }, z.reviveDistance]))).size).toBe(1);
+    for (const z of ZONES) expect(z.multiplier.competitiveDangerous > 0).toBe(z.risk !== 'safe' && z.play !== 'cooperative');
   });
 });

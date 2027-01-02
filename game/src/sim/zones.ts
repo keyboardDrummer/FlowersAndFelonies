@@ -69,13 +69,6 @@ export interface Zone {
   storms?: StormKind[];
   /** How far a ghost is from the nearest revival totem, on average (meters). */
   reviveDistance: number;
-  /** How keen bots are on a duel with each other there, against the usual. (A human who calls gets the usual answer.) */
-  duelWish: number;
-  /**
-   * Whether bots attack players there. Where they do not, they take no revenge and no contracts, and the angry ones
-   * use only their slingshot, which kills nobody. Humans can attack anyone, and a duel is a duel.
-   */
-  botsFight: boolean;
   /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
   neutralShacks: ShackKind[];
   /** Whether bots build their shops together, in villages that compete with each other (see keepers.ts). Left out: where they happen to be. */
@@ -127,8 +120,6 @@ export const PLAIN: Zone = {
   games: {},
   totems: {},
   reviveDistance: 40,
-  duelWish: 1,
-  botsFight: true,
   neutralShacks: [],
   botShacks: BOT_KINDS,
   terrain: USUAL_LAND,
@@ -141,15 +132,16 @@ const PAY: Record<Risk, Record<GameType, number>> = {
   dangerous: { soloSafe: 1.5, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
 };
 
-/** Nothing to lose: no lightning, no thieves, no totems that ask you to kill, and bots attack nobody. */
+/** Where fighting pays nothing: no devil's kill, duel or kill contract brings a coin there (see Sim.fightingPays). Anyone can still fight. Revenge and the law do pay, which should keep people from killing for a crate. */
+const peaceful = (pay: Record<GameType, number>): Record<GameType, number> => ({ ...pay, competitiveDangerous: 0 });
+
+/** Nothing to lose: no lightning, no thieves, no totems that ask you to kill, and fighting pays nothing. */
 const SAFE = {
   risk: 'safe',
-  multiplier: PAY.safe,
+  multiplier: peaceful(PAY.safe),
   totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 3 },
   storms: [],
   reviveDistance: 28,
-  duelWish: 0,
-  botsFight: false,
   // Three of each for 40 players, like the cobblers, and two markets: enough for three villages.
   playersPer: { melee: 13, ranged: 13, fun: 20 },
 } satisfies Partial<Zone>;
@@ -157,8 +149,6 @@ const SAFE = {
 /** What the danger is where players work together: not each other, but the lightning, and wolves. It takes a team of kites to pull a big storm off a town, and a team or a wall to keep wolves from a stable. */
 const STORMY = {
   totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 2 },
-  duelWish: 0,
-  botsFight: false,
 } satisfies Partial<Zone>;
 
 /** What all zones have. */
@@ -170,7 +160,7 @@ const ALL = { ...BIG, neutralShacks: NEUTRAL_KINDS, botShacks: BOT_KINDS, villag
  *   telekleptomania (the crowns), nobles and devils. Mixed: some of both. Everywhere flowers and pigeons, for who likes to be on their own.
  * - Safe: nothing takes what you have. More danger comes from other players where they compete, and from storms and wolves where they work together.
  * Where there is keep-up, there are two challenge totems, which make the cooperative games around them harder (see challenge.ts).
- * Where players take things from each other there are thief totems too. Duels have no place of their own, so they are not counted here (see duelWish).
+ * Where players take things from each other there are thief totems too. Duels have no place of their own, so they are not counted here.
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [
   {
@@ -200,8 +190,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 2, angel: 2, thief: 9, survival: 1, judge: 3, challenge: 2 },
     storms: ['light', 'big'],
     reviveDistance: 40,
-    duelWish: 0.35,
-    botsFight: true,
     // More shops than usual, for more than one village: about as many as still pay.
     playersPer: { boots: 10, melee: 10, ranged: 13, fun: 20 },
     terrain: USUAL_LAND,
@@ -221,8 +209,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 5, angel: 0, thief: 7, survival: 2, judge: 2 },
     storms: ['big'],
     reviveDistance: 58,
-    duelWish: 1,
-    botsFight: true,
     war: true,
     cursed: true,
     // Six of each for 60 players, and three markets: villages to raid. They pay there.
@@ -265,7 +251,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     risk: 'mixed',
     blurb: 'Spring in the desert: it rained, so the sand is full of flowers, between green oases and deep canyons. Play together, and fly kites together: three storms roam here, and big ones take a team to pull away from a town. Build a stable and cattle come, but so do wolves.',
     danger: 'Players leave you alone, lightning and wolves do not: they kill, and bring down what you built',
-    multiplier: PAY.mixed,
+    multiplier: peaceful(PAY.mixed),
     totems: { ...STORMY.totems, challenge: 2 },
     games: { blooms: 4, mushrooms: 0, herds: 4, droves: 1, wolves: 6, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big'],
@@ -288,8 +274,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 2, angel: 1, thief: 4, survival: 1, judge: 3 },
     storms: ['light'],
     reviveDistance: 40,
-    duelWish: 0.35,
-    botsFight: true,
     playersPer: { boots: 10, melee: 10, ranged: 13, fun: 20 },
     terrain: { hills: 1.1, boulders: 330, trees: 850, grove: 0.85, open: 0.05, blossom: 0, bridgeEvery: 50 },
     streams: 'canyon',
@@ -304,7 +288,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     risk: 'dangerous',
     blurb: 'Spring among volcanoes: lush jungle on black ground, cut by rivers of lava, with few bridges. The best pay for playing together, under five storms: and with big packs of wolves that come for every stable: nobody keeps a town standing here alone.',
     danger: 'Players leave you alone, but lightning and wolves are never far: they kill, and bring down what you built',
-    multiplier: PAY.dangerous,
+    multiplier: peaceful(PAY.dangerous),
     totems: { ...STORMY.totems, challenge: 2 },
     games: { blooms: 3, mushrooms: 0, herds: 4, droves: 1, wolves: 10, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big', 'big', 'big'],
@@ -327,8 +311,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 3, angel: 3, thief: 3, survival: 1, judge: 2, challenge: 2 },
     storms: ['light', 'big'],
     reviveDistance: 58,
-    duelWish: 0.5,
-    botsFight: true,
     playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
     terrain: { hills: 1.25, boulders: 420, trees: 950, grove: 0.8, open: 0.09, blossom: 0.15, bridgeEvery: 85 },
     streams: 'lava',

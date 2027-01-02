@@ -2,7 +2,7 @@
  * What the aggressive bots do about a human who walks into a place that is full already. First they all warn
  * them: an angry emoji that says it is too crowded, and a line on the human's screen (Player.unwelcome). Pack
  * hunters leave it at that. A lone wolf then shoots a stone at them, or kills them if it carries a weapon that
- * can (not in the start zone: Zone.botsFight). They keep at it, now and then, until the human leaves or the crowd thins out. Someone who was there
+ * can (not where fighting pays nothing: Sim.fightingPays). They keep at it, now and then, until the human leaves or the crowd thins out. Someone who was there
  * before the crowd is left in peace.
  */
 import {
@@ -143,8 +143,8 @@ export class Manners {
       if (next === undefined) visit.next.set(p.id, (next = sim.time + ((p.id * 0.6180339887) % 1) * REACTION_SPREAD));
       if (sim.time < next) continue;
       const wolf = botType(b.personality) === 'lone wolf';
-      // (With a shield it can do neither: it only looks angry. So does one with a weapon that kills, where bots do not fight.)
-      const attacks = wolf && (p.item === 'slingshot' || (killer(p.item) && sim.world.zoneAt(h.pos).botsFight));
+      // (With a shield it can do neither: it only looks angry. So does one with a weapon that kills, where fighting pays nothing.)
+      const attacks = wolf && (p.item === 'slingshot' || (killer(p.item) && sim.fightingPays(h.pos)));
       const attackAt = visit.warnedAt! + WARNING_SECONDS;
       if (attacks && sim.time < attackAt) {
         if (sim.canShow(p, h)) b.show('angry', h);

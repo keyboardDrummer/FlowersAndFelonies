@@ -240,9 +240,7 @@ export function lean(l: Lean, p: Personality): number {
   return mix(lean(l.peaceful, p), lean(l.aggressive, p), p.aggression);
 }
 
-/** How keen a bot is to call for a duel when it picks something new to do. */
-export const DUEL_WISH: Lean = { peaceful: 0.02, aggressive: { solo: 0.1, team: 0.05 } };
-/** The chance per think (5 a second) that a bot answers someone else's open call for a duel. */
+/** The chance per think (5 a second) that a bot answers a human's open call for a duel. They call for none themselves, nor answer each other: what one wins the other loses, so on average it only costs time. */
 export const DUEL_ANSWER: Lean = { peaceful: 0.003, aggressive: { solo: 0.015, team: 0.008 } };
 /** The chance a bot that sees nobles being gathered goes to join it (one roll per gathering). */
 export const SURVIVAL_JOIN: Lean = { solo: 0.45, team: 0.8 };
@@ -1296,11 +1294,6 @@ export class BotBrain {
     this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS, place };
   }
 
-  /** Whether it attacks q at all: not in a zone where bots do not fight, but for a duel, which both agreed to. */
-  mayFight(q: Player): boolean {
-    return this.sim.world.zoneAt(q.pos).botsFight || this.sim.duelFoe(this.player) === q;
-  }
-
   /** Up in a zeppelin, where only a shot gets to them. */
   private outOfReach(q: Player): boolean {
     return (!!this.sim.aloft(q) && weaponClass(this.player.item) !== 'bow') || !this.sim.canGetTo(this.player, q.pos);
@@ -1463,7 +1456,7 @@ export class BotBrain {
     const { sim, player: p } = this;
     const minutes = (o.until - sim.time) / 60;
     if (minutes < 0.5) return false;
-    if (o.kind === 'kill') return o.pay >= BOUNTY_MIN;
+    if (o.kind === 'kill') return o.pay >= BOUNTY_MIN && this.sim.fightingPays(this.player.pos);
     const loss = o.stake * (1 - Math.exp(-PROTECT_RISK * minutes));
     return protectShare(o, o.limit) - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
   }
@@ -1472,7 +1465,7 @@ export class BotBrain {
   private freeForContract(): boolean {
     const p = this.player;
     return (
-      this.sim.world.zoneAt(p.pos).botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.protecting &&
+      !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.protecting &&
       this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
     );
   }
@@ -1718,7 +1711,6 @@ export class BotBrain {
       this.goal = this.chooseGoal(true);
       this.headsFor(was, this.goal);
       between = !was || !this.goal || goalKey(was) !== goalKey(this.goal);
-      if (!this.only && this.wantsDuel(lean(DUEL_WISH, this.personality) * this.sim.world.zoneAt(this.player.pos).duelWish)) this.ritualWanted = 'duel';
       const want = this.only ? null : this.wantSeek();
       if (want) {
         // Choose again once the spell shows the way.
@@ -1890,7 +1882,7 @@ export class BotBrain {
         const at = this.totemPos(t);
         if (!at || !this.atHome(at)) continue;
         // (The law is for bots that fight, and not on itself or for itself.)
-        if (t.kind === 'law' && (!sim.world.zoneAt(at).botsFight || !sim.canEnforce(p, t))) continue;
+        if (t.kind === 'law' && !sim.canEnforce(p, t)) continue;
         let k = pref(t.kind);
         // These quests take a weapon of your own: anything will do for an angel, a devil needs more than a shield.
         // (With a pack that others wait for it can go without: see fitsPack.)
@@ -2511,7 +2503,7 @@ export class BotBrain {
   private takeRevenge(input: PlayerInput): boolean {
     const sim = this.sim;
     const p = this.player;
-    if (!sim.canTakeRevenge(p) || !sim.world.zoneAt(p.pos).botsFight) return false;
+    if (!sim.canTakeRevenge(p)) return false;
     if (this.revengeRoll?.deaths !== p.stats.deaths) {
       this.revengeRoll = { deaths: p.stats.deaths, wants: this.rng.next() < lean(REVENGE_WISH, this.personality) };
     }
@@ -3044,14 +3036,9 @@ export class BotBrain {
     return this.rng.next() < chance;
   }
 
-  /** Someone calls for a duel that anyone may answer: now and then, a bot answers. */
+  /** A human calls for a duel that anyone may answer: now and then, a bot answers. */
   private maybeAnswerDuel() {
-    const p = this.player;
-    const callers = this.sim.players.filter((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly);
-    if (!callers.length) return;
-    // A human who calls gets an answer in any zone.
-    const wish = callers.some((q) => q.isHuman) ? 1 : this.sim.world.zoneAt(p.pos).duelWish;
-    if (this.wantsDuel(lean(DUEL_ANSWER, this.personality) * wish)) this.ritualWanted = 'duel';
+    if (this.sim.players.some((q) => q.isHuman && q.duelSeek && !q.duelSeek.friendsOnly) && this.wantsDuel(lean(DUEL_ANSWER, this.personality))) this.ritualWanted = 'duel';
   }
 
   /**
@@ -3214,7 +3201,7 @@ export class BotBrain {
     const toQ = heading(sub(q.pos, p.pos));
     const cls = weaponClass(p.item);
     // A kill that pays nothing is not worth trying, and in some zones bots do not fight: keep away instead.
-    if (!cls || !this.mayFight(q) || !(sim.killPays(p, q) || this.rage?.id === q.id || (this.mode === 'defend' && this.enemy?.id === q.id))) {
+    if (!cls || !(sim.killPays(p, q) || this.rage?.id === q.id || (this.mode === 'defend' && this.enemy?.id === q.id))) {
       this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 4)), d < 12 && p.stamina > 0.5);
       return;
     }
