@@ -81,17 +81,18 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 
 | Counts as closer | Lone wolf | Pack hunter | Hermit | Socialite |
 | --- | --- | --- | --- | --- |
-| Flower hunt | 4.5 | 4.5 | 6.7 | 4.9 |
-| Pigeon shoot | 0.65 | 0.65 | 0.6 | 0.6 |
-| Coin Magnet | 0.04 | 0.035 | 0.04 | 0.03 |
-| Golf | 0.7 | 0.7 | 0.6 | 0.6 |
-| Keep-up | 0.65 | 1.3 | 0.65 | 1.3 |
+| Flower hunt | 1.7 | 1.7 | 2.5 | 1.9 |
+| Pigeon shoot | 2 | 2 | 1.9 | 1.9 |
+| Coin Magnet | 0.084 | 0.073 | 0.084 | 0.063 |
+| Golf | 5.1 | 5.1 | 4.7 | 4.7 |
+| Keep-up | 1.3 | 2.7 | 1.3 | 2.7 |
 | Devil totem | 4.2 | 2.6 | 1.6 | 1.6 |
 | Angel totem | 1.3 | 2.8 | 1.3 | 1.9 |
-| Nobility totem | 0.9 | 1.9 | 0.9 | 1.9 |
-| Law totem | 1.3 | 3 | 0.5 | 1.3 |
+| Thief totem | 1.1 | 0.34 | 0.9 | 0.34 |
+| Nobility totem | 1.1 | 2.4 | 1.1 | 2.4 |
+| Law totem | 1.2 | 2.8 | 0.46 | 1.2 |
 
-How the types differ is made up. How much all of them like each game was **trained on coins** (2027-01-01, `npm run train:bots`): bots tried out other likings in hundreds of games, and what those who earned more had in common became the new ones. They stand in for people who want coins, so a game they avoid pays too little for the time it takes. See *Trained bots* in `balanceGuide.md`.
+How the types differ is made up. How much all of them like each game was **trained on coins** (2027-01-02, `npm run train:bots`): bots tried out other likings in hundreds of games, and what those who earned more had in common became the new ones. They stand in for people who want coins, so a game they avoid pays too little for the time it takes. See *Trained bots* in `balanceGuide.md`.
 
 | Chance that it... | Lone wolf | Pack hunter | Hermit | Socialite |
 | --- | --- | --- | --- | --- |

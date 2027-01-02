@@ -201,7 +201,7 @@ describe('golf: a hole', () => {
       const { sim, course, ps } = started(n);
       const last = ps[n - 1];
       for (const p of ps.slice(0, -1)) holeOut(sim, p, course.flag);
-      expect(ps.slice(0, -1).map((p) => p.coins)).toEqual([...GOLF_PAY, 80, 80, 80].slice(0, n - 1));
+      expect(ps.slice(0, -1).map((p) => p.coins)).toEqual([...GOLF_PAY, ...Array(3).fill(GOLF_PAY.at(-1))].slice(0, n - 1));
       expect(course.finished.map((f) => f.player)).toEqual(ps.slice(0, -1).map((p) => p.id));
       // Whoever does not finish loses nothing.
       last.coins = 30;

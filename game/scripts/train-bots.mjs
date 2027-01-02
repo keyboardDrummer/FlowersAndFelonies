@@ -15,6 +15,8 @@
  *     (with FROM: as much as that says). Set how much they should be played with the likings, get the pay, change it, and train to check.
  *   AIM=aims.json (from score-chart.mjs --aims), with one zone: does not train on coins, but finds the likings with which games take the
  *     share of time we want. What they should pay for it, PAY then tells, with these likings in FROM.
+ *   WARMUP=1200: seconds a game goes on before it counts (60). Towns and stables take 5 to 15 minutes to come, and with them trade,
+ *     wolves and cattle: to see how the playing time divides, rather than to train, take long enough.
  * Coins count after what others take, and without what is spent.
  */
 import { fork } from 'node:child_process';
@@ -24,7 +26,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const DT = 1 / 20;
-const WARMUP = 60;
+const WARMUP = Number(process.env.WARMUP ?? 60);
 const SPREAD = 0.5; // How far off the likings of each bot are (standard deviation of their logarithm).
 const STEP = 6; // How far a round moves: this times the slope, in standard deviations of income.
 const MAX_STEP = 0.6;
@@ -209,7 +211,9 @@ async function main() {
       if (round >= rounds / 2) late.push(theta);
     }
     if (late.length) theta = keys.map((_, i) => mean(late.map((t) => t[i])));
-    const tested = await run(zones.flatMap((zone) => Array.from({ length: 2 * test }, (_, i) => ({ zone, seed: 90000 + (i >> 1), half: i % 2, theta, seconds: 480 }))));
+    // (With nothing trained there is nothing to swap: then every game is on a map of its own.)
+    const same = theta.every((t) => t === 0);
+    const tested = await run(zones.flatMap((zone) => Array.from({ length: 2 * test }, (_, i) => ({ zone, seed: 90000 + (same ? i : i >> 1), half: i % 2, theta, seconds: 480 }))));
     console.log(`trained (×): ${show(theta)}`);
     const shares = {};
     for (const zone of zones) {

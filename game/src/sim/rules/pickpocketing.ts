@@ -31,9 +31,9 @@ export const STEAL_ALERT_SECONDS = 1;
 export const STEAL_CAUGHT_SECONDS = 10;
 export const STEAL_NOTICE_SECONDS = 2;
 /** Taken of the coins: this share, within these bounds, and never more than there is. */
-export const STEAL_SHARE = 0.1;
-export const STEAL_MIN = 10;
-export const STEAL_MAX = 50;
+export const STEAL_SHARE = 0.2;
+export const STEAL_MIN = 20;
+export const STEAL_MAX = 100;
 /** After a theft, nobody can steal from the same player again for this long. */
 export const STEAL_COOLDOWN = 60;
 /** What a theft takes of this much. A zone where risky games pay more multiplies the share and its bounds. */

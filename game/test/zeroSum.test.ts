@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   COINS_PER_DEVIL,
   DUEL_STAKE,
-  loot,
   MAX_KILL_LOOT,
   Player,
   Quest,
@@ -85,7 +84,7 @@ describe('beating another player makes no new coins', () => {
     const takes = [100, 300, 500, 5000].map((c) => ((b.coins = c), sim.killLoot(b)));
     expect(takes).toEqual([20, 60, MAX_KILL_LOOT, MAX_KILL_LOOT]);
     expect(sim.killPays(a, b)).toBe(true);
-    expect(sim.killLoot(b)).toBe(loot(5000, 2));
+    expect(sim.killLoot(b)).toBe(MAX_KILL_LOOT);
   });
 
   it('the victim is told what they lost', () => {

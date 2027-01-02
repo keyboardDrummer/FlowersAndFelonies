@@ -28,7 +28,7 @@ export const THIEF_QUEST_SECONDS = 180;
  * Weapons are bought at shacks and lost on death. On a devil's quest every kill takes coins from the victim: this many times what a
  * pickpocket would take (see loot), so the rich are worth hunting and the poor are not.
  */
-export const KILL_LOOT = 2;
+export const KILL_LOOT = 1;
 /** The most a devil's kill takes. */
 export const MAX_KILL_LOOT = KILL_LOOT * STEAL_MAX;
 /** On an angel's quest, killing or disarming a devil (someone on a devil's quest) takes this many coins from them. */

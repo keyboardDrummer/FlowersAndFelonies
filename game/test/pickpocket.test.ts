@@ -261,7 +261,7 @@ describe('pickpocketing', () => {
     expect(loot(-50)).toBe(0);
     expect(loot(4)).toBe(4);
     expect(loot(40)).toBe(STEAL_MIN);
-    expect(loot(300)).toBe(30);
+    expect(loot(300)).toBe(60);
     expect(loot(10000)).toBe(STEAL_MAX);
     const { sim, victim, thief } = setup();
     victim.coins = -20;

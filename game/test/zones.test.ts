@@ -55,7 +55,7 @@ describe('zones', () => {
     const [start, average, war] = ZONES.map((z) => game(z.id).pay);
     expect([start.flower, average.flower, war.flower]).toEqual([1, 1, 1.5].map((m) => m * COINS_PER_FLOWER));
     expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1, 1.5].map((m) => m * COINS_PER_PIGEON));
-    expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 2.5].map((m) => m * COINS_PER_PASS));
+    expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 2.5].map((m) => Math.round(m * COINS_PER_PASS)));
     expect([average.kill, war.kill]).toEqual([MAX_KILL_LOOT, 2 * MAX_KILL_LOOT]);
     expect(war.duel).toBe(2 * DUEL_STAKE);
     expect(new Sim(new World(7)).pay.flower).toBe(COINS_PER_FLOWER);
@@ -152,7 +152,7 @@ describe('zones', () => {
       }
       return thief.coins;
     });
-    expect(taken).toEqual([30, 30, 60]);
+    expect(taken).toEqual([60, 60, 120]);
   });
 
   it('is no safe zone: at the start, a sword kills like anywhere else', () => {

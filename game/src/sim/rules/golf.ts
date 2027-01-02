@@ -51,7 +51,7 @@ export const GOLF_GIVE_UP = 75;
 /** How long a ball in the water is gone (seconds). */
 export const GOLF_LOST_SECONDS = 3;
 /** What finishing pays: first, second, third, and everyone after them. The same however many play. */
-export const GOLF_PAY = [400, 240, 160, 80];
+export const GOLF_PAY = [300, 180, 120, 60];
 /** How close to the tee you take a ball (meters). */
 export const GOLF_TEE_REACH = 3;
 /** The balls lie side by side at the tee, this far apart (meters), all as far from the flag. */

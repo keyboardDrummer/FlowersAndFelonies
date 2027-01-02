@@ -179,7 +179,7 @@ describe('blooms', () => {
   });
 
   it('a bloom does not grow more for a crowd, and is full again once it has moved on from the pickers', () => {
-    const sim = new Sim(world, 3, { blooms: 1 });
+    const sim = new Sim(world, 3, { blooms: 1, golf: 0, shootSpots: 0, ballFields: 0, crowns: 0, herds: 0, mushrooms: 0 });
     const b = sim.blooms[0];
     for (let i = 0; i < 6; i++) sim.addPlayer({ name: `P${i}`, color: 0, skills: build, pos: b.from });
     const ai = new AIDirector(sim, 3);

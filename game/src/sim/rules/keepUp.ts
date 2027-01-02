@@ -53,7 +53,7 @@ export const BALL_SERVE_RANGE = 2.4;
  * Every catch pays the passer and the catcher alike. Consecutive catches multiply it,
  * capped so long rallies by good players do not run away with coins.
  */
-export const COINS_PER_PASS = 4;
+export const COINS_PER_PASS = 3;
 export const MAX_STREAK_MULTIPLIER = 3;
 /** Balls a post holds. When they are all used up, the post moves somewhere else. */
 export const BALL_RESERVE = 12;
