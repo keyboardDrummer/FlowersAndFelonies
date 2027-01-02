@@ -1,4 +1,4 @@
-/** Telekleptomania: one sneaks around with a coin magnet (a crown, in the code), the others look for them (the rules in short, and the numbers, are in ../crown.ts). */
+/** Coin Magnet: one sneaks around with the magnet (a crown, in the code), the others look for them (the rules in short, and the numbers, are in ../crown.ts). */
 import {
   CROWN_CLEAR,
   CROWN_DASH,

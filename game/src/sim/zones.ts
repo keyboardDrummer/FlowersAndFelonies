@@ -169,7 +169,7 @@ const ALL = { ...BIG, neutralShacks: NEUTRAL_KINDS, botShacks: BOT_KINDS, villag
 /**
  * Which games a zone has follows from its two axes:
  * - Cooperative: keep-up, herding, cattle to drive home and bull chases. Competitive: golf and mushrooms, and where there is something to lose also
- *   telekleptomania (the crowns), nobles and devils. Mixed: some of both. Everywhere flowers and pigeons, for who likes to be on their own.
+ *   coin magnets (the crowns), nobles and devils. Mixed: some of both. Everywhere flowers and pigeons, for who likes to be on their own.
  * - Safe: nothing takes what you have. More danger comes from other players where they compete, and from storms and wolves where they work together.
  * Pickpocketing and duels have no place of their own, so they are not counted here (see thieves and duelWish).
  */

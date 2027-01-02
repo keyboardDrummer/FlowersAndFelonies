@@ -3745,7 +3745,7 @@ export class BotBrain {
     this.explore(input);
   }
 
-  // ---- telekleptomania -------------------------------------------------------
+  // ---- Coin Magnet -------------------------------------------------------
 
   /** Looks for whoever hides with the crown, or hides with it. */
   private playCrown(input: PlayerInput) {
