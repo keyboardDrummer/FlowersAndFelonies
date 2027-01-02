@@ -148,7 +148,8 @@ describe('a save from another version of the game', () => {
         for (const b of s.state.blooms!) delete b.growsAt;
         for (const x of s.state.shacks!) delete x.price;
         for (const p of s.state.players) for (const k of ['boots', 'stats', 'crate', 'glide', 'senseEnergy']) delete p[k];
-        s.state.totems = s.state.totems!.filter((t) => t.kind !== 'judge');
+        // (Law totems were once for one killer each.)
+        s.state.totems = s.state.totems!.filter((t) => t.kind !== 'judge').map((t) => (t.kind === 'law' ? { ...t, law: { foe: 1, victim: 2, until: 9 } } : t));
       }),
     );
     expect(w.afresh.sort()).toEqual(['flowers', 'golf']);
@@ -158,6 +159,8 @@ describe('a save from another version of the game', () => {
     expect([w.me.boots, w.me.crate, w.me.stats.kills]).toEqual(['plain', null, 0]);
     expect(Number.isFinite(w.ai.brains.find((b) => b.player.id === 2)!.personality.creativity)).toBe(true);
     expect(w.sim.totems.filter((t) => t.kind === 'judge')).toHaveLength(3);
+    const law = w.sim.totems.filter((t) => t.kind === 'law');
+    expect([law.length, law.some((t) => 'law' in t)]).toEqual([2, false]);
     expect(new Set(w.sim.totems.map((t) => t.id)).size).toBe(w.sim.totems.length);
     play(w, 60);
   });
