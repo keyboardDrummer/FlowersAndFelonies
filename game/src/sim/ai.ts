@@ -1891,8 +1891,8 @@ export class BotBrain {
         const gathers = this.gathers(t);
         if (!this.armedFor(t.kind) && !gathers) continue;
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
-        // The more there is to collect, the better the law pays.
-        if (t.kind === 'law') k *= Math.min(LAW_PULL_MAX, sim.outlaws(p).reduce((n, q) => n + sim.fineOn(q), 0) / LAW_PULL);
+        // The more there is to collect, the better the law pays; but those who hunt already share in that.
+        if (t.kind === 'law') k *= Math.min(LAW_PULL_MAX, sim.outlaws(p).reduce((n, q) => n + sim.fineOn(q), 0) / LAW_PULL / (1 + sim.players.filter((q) => q.quest?.kind === 'law').length));
         let cost = (dist(p.pos, at) + 5) / k;
         if (t.kind === 'survival' || (t.kind === 'devil' && sim.world.zoneAt(at).war)) {
           // Nobility is better in company, and so is a pack of devils: others there, or on the way, make it more attractive.

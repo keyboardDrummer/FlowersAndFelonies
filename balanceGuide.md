@@ -524,6 +524,18 @@ The last four are within what chance does. The whole game with the bots of befor
 - **Herding** pays 31 to 44 a minute and takes up to 20% of the time. Training does not touch it, nor picking pockets, mushrooms, duels or contracts: those have chances of their own.
 - Bots only learn where to go, not to play better. Where people are better or worse at a game than bots, it pays them more or less than this says. Coins are counted after what others take, without what is spent (on a new weapon after dying, for example).
 
+**Trained again** (2027-01-02, over the Meadows, Midland and Frozen Hell only, with the law and thief totems). On three new maps a zone the trained bots earned 5, 25 and 21 coins a minute more than those
+before. They liked golf ×3.6 and keep-up ×2, and flowers ×0.4: golf paid too much at 400 for the winner, and is 300 now; keep-up went from 4 to 3 a pass, and theft from 10% to 20% of the coins. Training once more
+with those prices brought nothing. In minutes 20 to 28 of a game (`WARMUP=1200 ROUNDS=0 TEST=1`, 2 maps a zone, so several points off by chance) golf, pickpocketing, pigeons and nobles are about right in
+Midland; keep-up (28%) and flowers (10%) take too much there, and wolves nothing.
+
+**Does crime pay?** (2027-01-02, bots, 4 maps of Frozen Hell, 14 minutes, with five law totems): of 54 crimes put on random bots 49 were punished within their 10 minutes, and took 72 to 100% of the
+fine, as some had less. So stealing costs about 1.6 times what it brings, and killing about 200 coins, against 150 for a kill contract. About 2 of the 60 bots hunted for the law at a time. With two totems, and
+bots that did not look at what there was to collect, 15 of 64 crimes were punished there.
+
+**Wolves** (2027-01-02, bots, 4 games of 25 minutes in Midland): the first stable stood after 9, 17 and 24 minutes, and in one game never came. Four packs came in all, and were beaten in 17 to 55 seconds. So they
+cannot take anything like the 10% of the time that we want.
+
 ## Flower blooms and crowds
 
 Flowers only grow on the ground a bloom newly reaches, at its front edge. A bloom with radius R = 20 m that travels at
