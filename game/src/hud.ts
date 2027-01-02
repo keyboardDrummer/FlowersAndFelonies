@@ -142,7 +142,7 @@ const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'survival', key: '5', label: '<span class="survival">Nobility</span> totem' },
 ];
 /** The places bots get angry at you for joining. */
-const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full game of telekleptomania' };
+const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full game of Coin Magnet' };
 /** Your duel opponent or your killer, on the compass and the map. */
 const FOE_COLOR = '#ff4f6a';
 /** Nobles, on the compass and the map. */
@@ -168,7 +168,7 @@ const fmt = (s: number) => {
 const MAP_LEGEND: [IconId, string][] = [
   ['flower', 'flower you can see'],
   ['pigeon', 'pigeon shoot'],
-  ['magnet', 'telekleptomania: a coin magnet'],
+  ['magnet', 'coin magnet'],
   ['ball', 'keep-up field'],
   ['golf', 'golf: the start'],
   ['golfFlag', 'golf: the finish'],
@@ -1441,7 +1441,7 @@ export class Hud {
       if (this.view.debug ? !live || pg.leaving : (pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
       drawIcon(ctx, ICONS.pigeon, tx(pg.pos.x), tz(pg.pos.z), 0.5 * k, this.view.debug ? debugPigeon[pg.state]! : '#e8edf3');
     }
-    // Telekleptomania: where the coin magnet lies, was taken or last glinted (never where its wearer is, except in debug mode).
+    // Coin Magnet: where the coin magnet lies, was taken or last glinted (never where its wearer is, except in debug mode).
     for (const c of sim.crowns) {
       if (!sim.hasCrown(c)) continue;
       const known = c.wearer === null || this.view.debug;

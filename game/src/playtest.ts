@@ -71,7 +71,7 @@ export const PLAYTESTS: Playtest[] = [
   },
   {
     id: 'crown',
-    label: 'Telekleptomania',
+    label: 'Coin Magnet',
     help: 'A coin magnet lies some way ahead of you, and seven AI players with full pockets come for it from all around. You are the closest. Put it on (E) and sneak (C) around them to steal their coins, or catch whoever has it.',
   },
   {
@@ -355,7 +355,7 @@ function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   };
 }
 
-// ---- telekleptomania --------------------------------------------------------------
+// ---- Coin Magnet --------------------------------------------------------------
 
 function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;

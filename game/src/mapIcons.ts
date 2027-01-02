@@ -22,7 +22,7 @@ const n1 = (x: number) => Math.round(x * 10) / 10;
 
 /** The games, totems and other things to find. */
 export const ICONS = {
-  // Telekleptomania: a horseshoe magnet that pulls in a coin.
+  // Coin Magnet: a horseshoe magnet that pulls in a coin.
   magnet: [
     { d: 'M-4.6 -2.5V1.2A4.6 4.6 0 0 0 4.6 1.2V-2.5', line: 4 },
     { d: 'M-6.6 -6.2H-2.6V-2.8H-6.6ZM2.6 -6.2H6.6V-2.8H2.6Z', color: LIGHT },

@@ -603,7 +603,7 @@ export class WorldView {
   private totemViews = new Map<number, TotemView>();
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
-  /** The coin magnets of telekleptomania (`crowns` in the rules): the magnet itself, and a glow around it on the ground. */
+  /** The coin magnets (`crowns` in the rules): the magnet itself, and a glow around it on the ground. */
   private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   private golf!: GolfViews;
   /** The golf shot you are holding back, as it would go now (see golfing.ts). */
@@ -1683,7 +1683,7 @@ export class WorldView {
     this.players.delete(id);
   }
 
-  /** The coin magnets of telekleptomania: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
+  /** The coin magnets: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
   private drawCrowns(time: number, dt: number) {
     const { sim } = this;
     const w = sim.world;

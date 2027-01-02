@@ -413,7 +413,7 @@ const GAME_TYPES: [GameType, string, string][] = [
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives, bull chases'],
   ['cooperativeSafe', 'Cooperative, dangerous', 'wolves'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
-  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
+  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; Coin Magnet: what the magnet steals'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and nobility quests, duels'],
 ];
 
@@ -423,7 +423,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>telekleptomania</b>, <b>golf</b> and <b>keep-up fields</b>, search the woods for <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>Coin Magnet</b>, <b>golf</b> and <b>keep-up fields</b>, search the woods for <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a noble's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -466,7 +466,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('wolf')}Wolves that you can see</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
-        <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
+        <li>${iconTag('magnet')}Coin Magnet: where the magnet lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${iconTag('golf')}Golf: the start, where you get a ball (faded once you can no longer join), with a line to the finish ${iconTag('golfFlag')}, and your own ball (a white dot)</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
         <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
@@ -748,8 +748,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit pigeons too.</li>
         <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
       </ul>
-      <h4 data-at="magnet">${iconTag('magnet')}Telekleptomania</h4>
-      <p>One player is the <b>telekleptomaniac</b>: they sneak around with a coin magnet, which pulls the coins out of everyone's pockets from a distance. The others try to catch them. It goes anywhere on the map. Nobody gets hurt, and you can join or leave at any time.</p>
+      <h4 data-at="magnet">${iconTag('magnet')}Coin Magnet</h4>
+      <p>One player is the <b>magnet thief</b>: they sneak around with a coin magnet, which pulls the coins out of everyone's pockets from a distance. The others try to catch them. It goes anywhere on the map. Nobody gets hurt, and you can join or leave at any time.</p>
       <ol>
         <li>Press <kbd>E</kbd> at a coin magnet to put it on. For <b>${CROWN_VEIL} s nobody can see you</b>, and it steals nothing yet: run.</li>
         <li>Then <b>sneak</b> (<kbd>C</kbd>) up on people: with the magnet you sneak almost as fast as you walk. Every ${CROWN_PAY_SECONDS} s it takes coins from <b>everyone within ${CROWN_STEAL_RANGE} m</b>, and more the closer they are:
@@ -1241,7 +1241,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
-        <tr><th>Telekleptomania</th><th></th></tr>
+        <tr><th>Coin Magnet</th><th></th></tr>
         <tr><td>Every ${CROWN_PAY_SECONDS} s with the coin magnet, from each player within ${CROWN_STEAL_RANGE} m: more the closer they are</td><td class="pts">at most +${COINS_PER_CROWN}</td></tr>
         <tr><td>Take the coin magnet off someone's head</td><td class="pts">all they stole with it</td></tr>
         <tr><th>Golf</th><th></th></tr>

@@ -197,7 +197,7 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a 
 | Coins visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
 
-## Telekleptomania
+## Coin Magnet
 
 | Topic | What it does |
 | --- | --- |
@@ -211,7 +211,7 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a 
 | Finding | The usual sneaking rules, but quicker: keep looking right at where they are for 1.5 s |
 | Losing it | Getting on a bike or dying drops it. From when it is first taken it lasts 5 minutes, however often it is stolen. Then it disappears, and 8 s later a new one comes up elsewhere, at least 50 m from every living player if there is room |
 | Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the magnet they dash far away while unseen, run from whoever sees them, and otherwise slip from bush to bush, to about 6 m from someone with coins |
-| Playtest | `Telekleptomania` in the Playtests menu starts you about 30 m from a coin magnet, with seven bots with 500 coins each further off on all sides |
+| Playtest | `Coin Magnet` in the Playtests menu starts you about 30 m from a coin magnet, with seven bots with 500 coins each further off on all sides |
 
 ## Golf
 
@@ -784,7 +784,7 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
   when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
   invitation a minute at most, whichever game it is for.
 - 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
-  at a pigeon shoot, six at keep-up, eight at telekleptomania. They start after 2 s and repeat it every 8 s. The emoji says
+  at a pigeon shoot, six at keep-up, eight at Coin Magnet. They start after 2 s and repeat it every 8 s. The emoji says
   "Too crowded here!", and a red line on the human's screen tells which full place it is about (`Player.unwelcome`), also when they look the other way.
 - Lone wolves give the same warning first. If the human is still there 3 s after it, they shoot a stone, together one every 6 s at most; one that carries a blade or a
   bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and
