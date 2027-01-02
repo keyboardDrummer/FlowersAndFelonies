@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector } from '../src/sim/ai';
+import { LEAGUE_TOP } from '../src/sim/boots';
 import { BIKE_TOP } from '../src/sim/bike';
 import {
   Bull,
@@ -32,7 +33,7 @@ import {
 import { botProfiles } from '../src/sim/roster';
 import { towerRide } from '../src/sim/rules/lookouts';
 import { emptyInput, Player, Sim } from '../src/sim/sim';
-import { sprintSpeed } from '../src/sim/skills';
+import { sprintSpeed, WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 import { statusLine } from '../src/statusLine';
@@ -121,9 +122,8 @@ describe('a bull on the run', () => {
     expect(game(5, 'start').bullAt.size).toBe(1);
   });
 
-  it('outruns everyone on foot, also on skates, but not a bike', () => {
-    // (Skates: at most 8.4 m/s.)
-    expect(BULL_SPEED).toBeGreaterThan(8.4);
+  it('outruns everyone on foot, also in seven-league boots, but not a bike', () => {
+    expect(BULL_SPEED).toBeGreaterThan(WALK_SPEED * LEAGUE_TOP);
     expect(BULL_SPEED).toBeGreaterThan(sprintSpeed({ ...skills, running: 4 }));
     expect(BULL_SPEED).toBeLessThan(BIKE_TOP - 1);
   });

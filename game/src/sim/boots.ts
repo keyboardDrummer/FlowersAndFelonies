@@ -76,7 +76,7 @@ export const BOOTS: BootSpec[] = [
 
 /** Skates: this share of walking speed off the road (slower than a walk), and SKATE_TOP times it on a road (which adds its own ROAD_SPEED). */
 export const SKATE_START = 0.75;
-export const SKATE_TOP = 2;
+export const SKATE_TOP = 2.2;
 /** Skates: seconds on a road to get up to speed, whichever way it bends, and seconds off it to lose that again. */
 export const SKATE_RAMP = 1.5;
 export const SKATE_FADE = 1;

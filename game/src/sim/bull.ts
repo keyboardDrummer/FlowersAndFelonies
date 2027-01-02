@@ -67,7 +67,7 @@ export const BULL_FIRST = 150;
 export const BULL_EVERY = 240;
 /** However it got stuck, after this long it is gone (seconds). */
 export const BULL_MAX = 400;
-/** Meters a second: faster than anyone on foot, also on skates, and slower than a bike (BIKE_TOP). */
+/** Meters a second: faster than anyone on foot (but for skates on a road), and slower than a bike (BIKE_TOP). */
 export const BULL_SPEED = 8.6;
 /** An arrow stays in it for as long as its archer needs for this many shots: so no more of theirs are ever in it at once. */
 export const STUCK_SHOTS = 17;

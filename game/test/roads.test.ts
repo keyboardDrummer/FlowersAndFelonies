@@ -31,7 +31,8 @@ import {
   TELEPORTER_COST,
   WAYPOINT_COST,
 } from '../src/sim/shacks';
-import { SKATE_FADE, SKATE_RAMP } from '../src/sim/boots';
+import { BIKE_TOP } from '../src/sim/bike';
+import { LEAGUE_TOP, SKATE_FADE, SKATE_RAMP } from '../src/sim/boots';
 import { emptyInput, Player, Sim } from '../src/sim/sim';
 import { sprintSpeed, WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
@@ -140,6 +141,9 @@ describe('roads', () => {
     expect(sim.roads.on(a.pos)).toBe(true);
     expect(a.glide).toBe(1);
     expect(speed()).toBeGreaterThan(sprintSpeed(skills) * ROAD_SPEED);
+    // Faster than seven-league boots on that road, but not than a bike.
+    expect(speed()).toBeGreaterThan(WALK_SPEED * LEAGUE_TOP * ROAD_SPEED);
+    expect(speed()).toBeLessThan(BIKE_TOP * ROAD_SPEED);
     expect(sim.isRushing(a)).toBe(true);
     // Turning right around costs no speed.
     run(sim, a, 1, { move: v(-1, 0), face: -Math.PI / 2 });

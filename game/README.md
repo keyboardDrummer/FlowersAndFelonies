@@ -304,7 +304,7 @@ Every few minutes a bull stampedes across the Meadows, and pairs on bikes hunt i
 | | |
 | --- | --- |
 | Coming and going | The first 150 s after the start, the next 240 s after the last was dead or gone. It winds its way from shore to shore (1200 to 1550 m) at 8.6 m/s, past the towns, over the bridges and through fences: 140 to 180 s. Nothing announces it |
-| Speed | Faster than anyone on foot (sprinting 7.8 m/s, skates 8.4), slower than a bike (10) |
+| Speed | Faster than anyone on foot (sprinting 7.8 m/s, seven-league boots 8.4), except on skates on a road (11.6), slower than a bike (10) |
 | Seeing it | Like cattle: from 45 m on the ground, from 130 m on a watchtower or a zeppelin. The horn of a watchtower blown at it says in the guild chat which bull it is, and where |
 | Sizes | Small, big and giant, as 4 : 3 : 2. Meant for 1, 2 and 5 pairs |
 | Bringing it down | 8, 20 or 60 arrows in it at the same time. Each falls out after as long as its weapon needs for 17 shots (31 s for a bow), so one archer never has more than 17 in it. Stones and blades do nothing |
@@ -668,7 +668,7 @@ Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`
 | --- | --- | --- |
 | Runner boots | free, the default | Sprint as usual, but stamina comes back only while standing still (1 s of sprint per second) |
 | Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
-| Skates | 125 | For roads. No sprinting: on a road they get up to twice walking speed in 1.5 s, on top of the 25% a road gives, and bends cost nothing. Off the road 75% of walking speed. Fast skaters trample flowers and scare pigeons like sprinters |
+| Skates | 125 | For roads. No sprinting: on a road they get up to 2.2 times walking speed in 1.5 s, on top of the 25% a road gives, and bends cost nothing. Off the road 75% of walking speed. Fast skaters trample flowers and scare pigeons like sprinters |
 | Seven-league boots | 125 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Going fast tramples flowers and scares pigeons, as on skates |
 | Quiet boots | 40 | Sneaking goes at full walking speed, for 0.5 s of stamina per second. Stamina comes back at 0.3 s per second, moving or not, but never while sneaking |
 
