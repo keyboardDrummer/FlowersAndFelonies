@@ -64,7 +64,7 @@ export interface Zone {
   /** How many of each game there are. Left out: the usual number (see rules). */
   // (At most 8 mushrooms: one lasts 120 s and they come up 15 s apart, so with more they would all burst before they are there.)
   games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; wolves?: number; bulls?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
-  totems: { devil?: number; angel?: number; thief?: number; survival?: number; judge?: number };
+  totems: { devil?: number; angel?: number; thief?: number; survival?: number; judge?: number; law?: number };
   /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: StormKind[];
   /** How far a ghost is from the nearest revival totem, on average (meters). */
@@ -204,7 +204,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     danger: 'Expect to die, often',
     multiplier: PAY.dangerous,
     games: { blooms: 2, mushrooms: 8, herds: 0, shootSpots: 2, ballFields: 0, crowns: 6, golf: 2 },
-    totems: { devil: 5, angel: 0, thief: 7, survival: 2, judge: 2 },
+    totems: { devil: 5, angel: 0, thief: 7, survival: 2, judge: 2, law: 5 },
     storms: ['big'],
     reviveDistance: 58,
     war: true,

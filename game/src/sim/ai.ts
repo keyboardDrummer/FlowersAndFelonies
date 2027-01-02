@@ -654,6 +654,9 @@ const PROTECT_DEVILS = 3;
 /** What a bot puts on the head of its killer, when it did not swear revenge, and the chance that it does. */
 export const BOT_BOUNTY = { pay: 150, minutes: 5, limit: 0 };
 export const BOUNTY_WISH: Lean = { peaceful: 0.25, aggressive: 0.1 };
+/** The fines there are to collect (coins) at which a law totem counts as its liking says, and how many times closer it gets at most when there are more. */
+const LAW_PULL = 300;
+const LAW_PULL_MAX = 4;
 /** A bot with coins to spare makes a contract: it keeps this many. */
 const CONTRACT_RESERVE = 50;
 /** From this far a bot notices the sign of a contract. */
@@ -1888,6 +1891,8 @@ export class BotBrain {
         const gathers = this.gathers(t);
         if (!this.armedFor(t.kind) && !gathers) continue;
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
+        // The more there is to collect, the better the law pays.
+        if (t.kind === 'law') k *= Math.min(LAW_PULL_MAX, sim.outlaws(p).reduce((n, q) => n + sim.fineOn(q), 0) / LAW_PULL);
         let cost = (dist(p.pos, at) + 5) / k;
         if (t.kind === 'survival' || (t.kind === 'devil' && sim.world.zoneAt(at).war)) {
           // Nobility is better in company, and so is a pack of devils: others there, or on the way, make it more attractive.
